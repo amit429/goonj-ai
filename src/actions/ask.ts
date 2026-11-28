@@ -30,3 +30,85 @@ export async function decideAction(
   if (action?.threadId && result.ok) await addAnswer(action.threadId, blocks, { intent: "confirm" });
   return { ok: result.ok, blocks };
 }
+
+// ─── Brain dumps and brainstorms ────────────────────────────────────────────
+
+import type { Prisma } from "@/generated/prisma/client";
+import { createPendingAction, type SaveItemsArgs } from "@/server/ask/store";
+
+const asJson = (v: unknown) => v as Prisma.InputJsonValue;
+
+function confirmBlock(actionId: string, title: string, summary: string): Block {
+  return { type: "confirm", actionId, title, summary, status: "pending", yesLabel: "Yes, save" };
+}
+
+const countLabel = (n: number, one: string, many = `${one}s`) => (n ? `${n} ${n === 1 ? one : many}` : null);
+
+/**
+ * "Save N items" on a review sheet. Only builds a confirmation; nothing is
+ * saved until the user says yes. Items come from the stored dump, by id.
+ */
+export async function proposeSaveItems(
+  messageId: string,
+  selection: { ideas: string[]; plans: string[]; todos: string[] },
+): Promise<{ ok: boolean; error?: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, error: "Sign in again." };
+  const sel = z.object({ ideas: z.array(z.string()), plans: z.array(z.string()), todos: z.array(z.string()) }).parse(selection);
+
+  const message = await db.message.findFirst({ where: { id: z.string().uuid().parse(messageId), thread: { userId: user.id } } });
+  const dump = (message?.blocks as Block[] | undefined)?.find((b) => b.type === "dump");
+  if (!message || !dump || dump.type !== "dump") return { ok: false, error: "That brain dump isn't available." };
+  if (dump.saved) return { ok: false, error: "This dump is already saved." };
+
+  const args: SaveItemsArgs = {
+    origin: "dump",
+    messageId: message.id,
+    ideas: dump.ideas.filter((i) => sel.ideas.includes(i.id)).map((i) => ({ title: i.title, hook: i.hook, format: i.format, pillar: i.pillar, why: i.basis })),
+    plans: dump.plans.filter((p) => sel.plans.includes(p.id)).map((p) => ({ goal: p.goal, steps: p.steps, timeframe: p.timeframe })),
+    todos: dump.todos.filter((t) => sel.todos.includes(t.id)).map((t) => ({ text: t.text, due: t.due })),
+  };
+  const total = args.ideas.length + args.plans.length + args.todos.length;
+  if (total === 0) return { ok: false, error: "Tick at least one item to save." };
+
+  const summary = [countLabel(args.ideas.length, "idea"), countLabel(args.plans.length, "plan"), countLabel(args.todos.length, "to-do")].filter(Boolean).join(" · ");
+  const action = await createPendingAction(user.id, message.threadId, "save_items", args, summary);
+  await addAnswer(message.threadId, [confirmBlock(action.id, `Save ${total} item${total === 1 ? "" : "s"}?`, `${summary} → Ideas board`)], { intent: "confirm" });
+  return { ok: true };
+}
+
+/** Keep or drop one angle in a brainstorm. */
+export async function setAngleStatus(messageId: string, angleId: string, status: "kept" | "dropped" | "open"): Promise<{ ok: boolean }> {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false };
+  z.enum(["kept", "dropped", "open"]).parse(status);
+  const message = await db.message.findFirst({ where: { id: z.string().uuid().parse(messageId), thread: { userId: user.id } } });
+  if (!message) return { ok: false };
+  const blocks = (message.blocks as Block[]).map((b) =>
+    b.type === "angles" ? { ...b, items: b.items.map((a) => (a.id === angleId ? { ...a, status } : a)) } : b,
+  );
+  await db.message.update({ where: { id: message.id }, data: { blocks: asJson(blocks) } });
+  return { ok: true };
+}
+
+/** "Turn into ideas": proposes saving every kept angle in the thread. */
+export async function proposeSaveAngles(threadId: string): Promise<{ ok: boolean; error?: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, error: "Sign in again." };
+  const thread = await db.thread.findFirst({ where: { id: z.string().uuid().parse(threadId), userId: user.id }, include: { messages: { where: { role: "goonj" } } } });
+  if (!thread) return { ok: false, error: "That thread isn't available." };
+  const kept = thread.messages.flatMap((m) => (m.blocks as Block[]).flatMap((b) => (b.type === "angles" ? b.items : []))).filter((a) => a.status === "kept");
+  if (kept.length === 0) return { ok: false, error: "Keep at least one angle first." };
+
+  const ctx = await loadAskContext(user.id, user.preferredLang);
+  const args: SaveItemsArgs = {
+    origin: "brainstorm",
+    ideas: kept.map((a) => ({ title: a.title, hook: "", format: a.tags.join(" · "), pillar: ctx?.pillars[0] ?? "", why: a.description })),
+    plans: [],
+    todos: [],
+  };
+  const summary = countLabel(kept.length, "idea")!;
+  const action = await createPendingAction(user.id, thread.id, "save_items", args, summary);
+  await addAnswer(thread.id, [confirmBlock(action.id, `Save ${summary}?`, `${kept.map((k) => `“${k.title}”`).join(", ")} → Ideas board`)], { intent: "confirm" });
+  return { ok: true };
+}

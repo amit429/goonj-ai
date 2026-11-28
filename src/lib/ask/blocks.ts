@@ -13,7 +13,24 @@ export type PostItem = {
   permalink: string;
 };
 
+export type DumpIdea = { id: string; title: string; hook: string; format: string; pillar: string; basis: string };
+export type DumpPlan = { id: string; goal: string; steps: string[]; timeframe: string | null };
+export type DumpTodo = { id: string; text: string; due: string | null };
+export type Angle = { id: string; title: string; description: string; tags: string[]; status: "open" | "kept" | "dropped" };
+
 export type Block =
+  | {
+      type: "dump";
+      summary: string;
+      ideas: DumpIdea[];
+      plans: DumpPlan[];
+      todos: DumpTodo[];
+      questions: string[];
+      research: string[];
+      saved: boolean;
+    }
+  | { type: "angles"; items: Angle[] }
+  | { type: "facts"; items: { label: string; value: string; sub: string }[] }
   | { type: "understood"; intent: string; chips: string[] }
   | { type: "headline"; text: string; highlight?: string }
   | { type: "text"; text: string }
@@ -23,7 +40,7 @@ export type Block =
   | { type: "posts"; title: string; items: PostItem[] }
   | { type: "note"; text: string }
   | { type: "followups"; items: string[] }
-  | { type: "confirm"; actionId: string; title: string; summary: string; status: "pending" | "yes" | "no" | "expired" }
+  | { type: "confirm"; actionId: string; title: string; summary: string; status: "pending" | "yes" | "no" | "expired"; yesLabel?: string }
   | { type: "notice"; tone: "info" | "success" | "soon"; title: string; text: string };
 
 /** "In this answer" (right panel on desktop). */
@@ -47,6 +64,8 @@ export type AskEvent =
 /** How a user turn was said, shown under the bubble ("Voice · 0:07 · Hinglish · 2 fillers removed"). */
 export type UserMeta = {
   via: "voice" | "typed";
+  /** The words as spoken, before cleaning (voice only). */
+  raw?: string;
   durationS?: number;
   language?: string;
   fillersRemoved?: number;

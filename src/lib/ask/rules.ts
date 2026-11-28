@@ -161,7 +161,9 @@ export function planWithRules(
   }
 
   // Flows still being built: say so plainly instead of guessing.
-  if (text.split(/\s+/).length > 45 || has(text, /brain ?dump|random thoughts|soch raha|sochna hai/)) return { kind: "not_yet", area: "brain_dump" };
+  const words = text.split(/\s+/).length;
+  if (words > 45 || has(text, /brain ?dump|random thoughts/)) return { kind: "dump" };
+  if (has(text, /soch raha|sochna hai|soch rahi|should i (try|add|start|switch)|kya mujhe|try karun|brainstorm|thinking (of|about)|confused (hoon|hun)|idea hai/)) return { kind: "brainstorm" };
   if (has(text, /\bscript\b|caption likh|hook likh|likh ke do|rewrite|punchy/)) return { kind: "not_yet", area: "writing" };
   if (has(text, /ideas? (bana|do|chahiye|de)|ideas? for|content ideas/)) return { kind: "not_yet", area: "ideas" };
   if (has(text, /top (\d+ )?creators|niche|viral hooks|trending (formats?|reels)|kaun(se)? creators/)) return { kind: "not_yet", area: "niche" };

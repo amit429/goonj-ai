@@ -19,6 +19,8 @@ import {
 import type { AskContext } from "./context";
 import { createPendingAction, decidePendingAction, openPendingAction, type AnswerMeta } from "./store";
 import { writeHeadline, type Headline } from "./writer";
+import { answerBrainstorm } from "./brainstorm";
+import { answerDump } from "./dump";
 
 export type Emit = (event: "status" | "block" | "sources", data: unknown) => void;
 
@@ -379,6 +381,14 @@ export async function answerTurn(args: {
     case "preset":
       return answerPreset(text, plan.preset, ctx, emit);
 
+    case "dump":
+      emit("status", { label: "Sorting your brain dump" });
+      return answerDump(text, ctx);
+
+    case "brainstorm":
+      emit("status", { label: "Thinking it through with your page's data" });
+      return answerBrainstorm({ text, ctx, threadId });
+
     case "track": {
       if (!previous) return answerTurn({ ...args, plan: { kind: "clarify", question: "Ask the question once, then say “track this”." } });
       const chips = understoodChips(previous.query, new Date()).filter((c) => c !== "Analytics");
@@ -434,6 +444,12 @@ export async function answerTurn(args: {
 }
 
 export function decisionBlocks(result: Awaited<ReturnType<typeof decidePendingAction>>): Block[] {
+  if (result.ok && result.decision === "yes" && result.kind === "items") {
+    return [
+      { type: "notice", tone: "success", title: "Saved to your Ideas board", text: result.title },
+      { type: "followups", items: ["Meri last reel kyun nahi chali?", "Kab post karun?"] },
+    ];
+  }
   if (result.ok && result.decision === "yes") {
     return [
       { type: "notice", tone: "success", title: "Tracker added", text: `“${result.title}” is on Home and reruns every Monday.` },

@@ -1,5 +1,7 @@
 import "server-only";
 import { baselineViews } from "@/lib/insights/features";
+import { nicheById } from "@/lib/onboarding/catalogue";
+import { nicheChoicesSchema, pillarsSchema } from "@/lib/onboarding/schemas";
 import type { QueryPost } from "@/lib/insights/query";
 import { db } from "../db";
 
@@ -33,6 +35,9 @@ export type AskContext = {
   usual: number | null;
   competitors: { username: string; posts: QueryPost[] }[];
   preferredLang: string;
+  /** Content pillars the creator ticked, and their niches (main first). */
+  pillars: string[];
+  niches: string[];
 };
 
 /** Everything a question about "my page" needs, loaded once per turn. */
@@ -57,7 +62,12 @@ export async function loadAskContext(userId: string, preferredLang: string): Pro
     }),
   ]);
 
+  const pillars = pillarsSchema.safeParse(profile?.pillars);
+  const niches = nicheChoicesSchema.safeParse(profile?.niches);
+
   return {
+    pillars: pillars.success ? pillars.data.filter((p) => p.selected).map((p) => p.label) : [],
+    niches: niches.success ? niches.data.map((n) => nicheById(n.id)?.label ?? n.id) : [],
     userId,
     username: account.username,
     followers: account.followers,

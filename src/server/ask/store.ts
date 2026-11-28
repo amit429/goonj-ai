@@ -88,7 +88,8 @@ export async function openPendingAction(userId: string, threadId: string) {
 }
 
 export type DecisionResult =
-  | { ok: true; decision: "yes"; trackerId: string; title: string }
+  | { ok: true; decision: "yes"; kind: "tracker"; trackerId: string; title: string }
+  | { ok: true; decision: "yes"; kind: "items"; title: string }
   | { ok: true; decision: "no" }
   | { ok: false; reason: "not_found" | "expired" | "already_decided" };
 
@@ -121,7 +122,17 @@ export async function decidePendingAction(
     const tracker = await db.tracker.create({
       data: { userId, title, query: json(query), lastValue: json(value), prevValue: json(value) },
     });
-    return { ok: true, decision: "yes", trackerId: tracker.id, title };
+    return { ok: true, decision: "yes", kind: "tracker", trackerId: tracker.id, title };
+  }
+  if (action.tool === "save_items") {
+    const a = action.args as SaveItemsArgs;
+    await db.$transaction([
+      ...a.ideas.map((i) => db.idea.create({ data: { userId, threadId: action.threadId, title: i.title, hook: i.hook, format: i.format, pillar: i.pillar, why: i.why, origin: a.origin } })),
+      ...a.plans.map((p) => db.plan.create({ data: { userId, threadId: action.threadId, goal: p.goal, steps: json(p.steps), timeframe: p.timeframe } })),
+      ...a.todos.map((t) => db.todo.create({ data: { userId, threadId: action.threadId, text: t.text, due: t.due } })),
+    ]);
+    if (a.messageId) await markDumpSaved(a.messageId);
+    return { ok: true, decision: "yes", kind: "items", title: action.summary };
   }
   return { ok: false, reason: "not_found" };
 }
@@ -137,6 +148,26 @@ async function markConfirmBlock(threadId: string | null, actionId: string, decis
     await db.message.update({ where: { id: m.id }, data: { blocks: json(next) } });
     return;
   }
+}
+
+export type SaveItemsArgs = {
+  origin: "dump" | "brainstorm";
+  /** The dump message whose review sheet gets marked saved. */
+  messageId?: string;
+  ideas: { title: string; hook: string; format: string; pillar: string; why: string }[];
+  plans: { goal: string; steps: string[]; timeframe: string | null }[];
+  todos: { text: string; due: string | null }[];
+};
+
+async function markDumpSaved(messageId: string) {
+  const m = await db.message.findUnique({ where: { id: messageId } });
+  if (!m) return;
+  const blocks = (m.blocks as Block[]).map((b) => (b.type === "dump" ? { ...b, saved: true } : b));
+  await db.message.update({ where: { id: messageId }, data: { blocks: json(blocks) } });
+}
+
+export async function setThreadKind(threadId: string, kind: "ask" | "brainstorm" | "dump") {
+  await db.thread.updateMany({ where: { id: threadId, kind: { not: kind } }, data: { kind } });
 }
 
 // ─── Trackers ───────────────────────────────────────────────────────────────

@@ -10,6 +10,7 @@ import {
   lastQuery,
   openPendingAction,
   ownedThread,
+  setThreadKind,
 } from "@/server/ask/store";
 import { apiError } from "@/server/http";
 import { getCurrentUser } from "@/server/session";
@@ -22,6 +23,7 @@ const bodySchema = z.object({
   meta: z
     .object({
       via: z.enum(["voice", "typed"]),
+      raw: z.string().max(4000).optional(),
       durationS: z.number().min(0).max(600).optional(),
       language: z.string().max(20).optional(),
       fillersRemoved: z.number().int().min(0).optional(),
@@ -49,6 +51,7 @@ export async function POST(request: Request) {
   if (parsed.data.threadId && !thread) return apiError(404, "THREAD_NOT_FOUND", "That thread doesn't exist.");
   thread ??= await createThread(user.id, text);
   const threadId = thread.id;
+  const threadKind = thread.kind;
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
@@ -63,12 +66,17 @@ export async function POST(request: Request) {
         send("status", { label: "Understanding your question" });
 
         const [previous, pending] = await Promise.all([lastQuery(threadId), openPendingAction(user.id, threadId)]);
-        const { plan, by } = await planAsk(text, {
+        const planned = await planAsk(text, {
           previousQuery: previous?.query ?? null,
           hasPendingAction: Boolean(pending),
           competitors: ctx.competitors.map((c) => c.username),
           now: new Date(),
         });
+        const by = planned.by;
+        // A brainstorm stays a conversation; only a yes/no leaves it.
+        const plan = threadKind === "brainstorm" && planned.plan.kind !== "confirm" ? ({ kind: "brainstorm" } as const) : planned.plan;
+        if (plan.kind === "dump") await setThreadKind(threadId, "dump");
+        if (plan.kind === "brainstorm") await setThreadKind(threadId, "brainstorm");
 
         const streamed = new Set<unknown>();
         const answer = await answerTurn({

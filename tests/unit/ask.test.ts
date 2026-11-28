@@ -149,3 +149,25 @@ describe("presets", () => {
     expect(picks[0].ratio).toBeGreaterThanOrEqual(picks.at(-1)!.ratio);
   });
 });
+
+describe("brain dumps and brainstorms", () => {
+  it("routes rambles to a dump and 'soch raha hoon' to a brainstorm", () => {
+    expect(planWithRules("Okay random thoughts for December content", ctx)).toEqual({ kind: "dump" });
+    expect(planWithRules("Agle mahine budget travel pe focus karna hai " + "aur kuch bhi ".repeat(20), ctx)).toEqual({ kind: "dump" });
+    expect(planWithRules("Soch raha hoon travel ke saath thoda finance content bhi try karun", ctx)).toEqual({ kind: "brainstorm" });
+    expect(planWithRules("Should I try a weekly series?", ctx)).toEqual({ kind: "brainstorm" });
+  });
+
+  it("sorts a dump into ideas, plans, to-dos, questions and research without a key", async () => {
+    const { sortWithRules } = await import("@/server/ask/dump");
+    const out = sortWithRules(
+      "Agle mahine budget travel pe focus karna hai. Goa under 5K wala idea ek series bana sakte hain. Har Monday Wednesday Friday raat 8:30 pe reel post karunga. Zostel ko reply karna hai is hafte. Mujhe nahi pata ki series ko ek hi naam dena chahiye ya nahi. Aur check karna hai ki travel creators kya rate lete hain.",
+      { pillars: ["Budget trips"] },
+    );
+    expect(out.ideas.length).toBe(2);
+    expect(out.plans.length).toBe(1);
+    expect(out.todos.map((t) => t.text).join(" ")).toMatch(/Zostel/);
+    expect(out.questions.length).toBe(1);
+    expect(out.research.length).toBe(1);
+  });
+});
