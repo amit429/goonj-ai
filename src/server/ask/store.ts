@@ -147,7 +147,7 @@ export async function decidePendingAction(
       db.plan.createMany({ skipDuplicates: true, data: a.plans.map((p) => ({ userId, threadId: action.threadId, goal: p.goal, steps: json(p.steps), timeframe: p.timeframe })) }),
       db.todo.createMany({ skipDuplicates: true, data: a.todos.map((t) => ({ userId, threadId: action.threadId, text: t.text, due: t.due })) }),
     ]);
-    if (a.messageId) await markDumpSaved(a.messageId);
+    if (a.messageId) await markDumpSaved(a.messageId, a.itemIds ?? []);
     if (a.angleIds?.length && action.threadId) await markAnglesSaved(action.threadId, a.angleIds);
     const created = ideas.count + plans.count + todos.count;
     const asked = a.ideas.length + a.plans.length + a.todos.length;
@@ -174,6 +174,8 @@ export type SaveItemsArgs = {
   origin: "dump" | "brainstorm";
   /** The dump message whose review sheet gets marked saved. */
   messageId?: string;
+  /** The dump items (ideas, plans, to-dos) this save is made of. */
+  itemIds?: string[];
   /** Brainstorm angles this save is made of; they become "saved" once it is confirmed. */
   angleIds?: string[];
   ideas: { title: string; hook: string; format: string; pillar: string; why: string }[];
@@ -181,10 +183,16 @@ export type SaveItemsArgs = {
   todos: { text: string; due: string | null }[];
 };
 
-async function markDumpSaved(messageId: string) {
+/** Locks the saved items on the review sheet; the sheet is "saved" once every item is. */
+async function markDumpSaved(messageId: string, itemIds: string[]) {
   const m = await db.message.findUnique({ where: { id: messageId } });
   if (!m) return;
-  const blocks = (m.blocks as Block[]).map((b) => (b.type === "dump" ? { ...b, saved: true } : b));
+  const blocks = (m.blocks as Block[]).map((b) => {
+    if (b.type !== "dump") return b;
+    const all = [...b.ideas, ...b.plans, ...b.todos].map((i) => i.id);
+    const savedIds = [...new Set([...(b.savedIds ?? []), ...itemIds])];
+    return { ...b, savedIds, saved: all.length > 0 && all.every((id) => savedIds.includes(id)) };
+  });
   await db.message.update({ where: { id: messageId }, data: { blocks: json(blocks) } });
 }
 

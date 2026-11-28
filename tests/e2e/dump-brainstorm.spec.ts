@@ -59,6 +59,21 @@ test("brain dump becomes a review sheet; only ticked items are saved, after one 
   await expect(page.getByText("Save 3 items?")).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Yes, save" }).click();
   await expect(page.getByText("Saved to your Ideas board").first()).toBeVisible();
+
+  // Saved items are locked (a tick, not a control); the one left out stays selectable.
+  await expect(page.getByRole("img", { name: /^Saved:/ })).toHaveCount(3);
+  await expect(page.getByRole("checkbox")).toHaveCount(1);
+  await expect(page.getByText("3 already saved")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Select items to save" })).toBeDisabled();
+
+  // Ticking it brings the Save button back for just that item; saving never repeats the others.
+  await page.getByRole("checkbox").click();
+  await page.getByRole("button", { name: "Save 1 item more" }).click();
+  await expect(page.getByText("Save 1 item?")).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Yes, save" }).last().click();
+  await expect(page.getByText("All saved to your Ideas board")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(page.getByRole("img", { name: /^Saved:/ })).toHaveCount(4);
 });
 
 test("brainstorm asks one question, then offers angles to keep and turn into ideas", async ({ page }) => {

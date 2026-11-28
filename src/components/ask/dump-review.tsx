@@ -12,7 +12,15 @@ import { useAsk } from "./ask-provider";
 
 type Dump = Extract<Block, { type: "dump" }>;
 
-function Check_({ checked, onChange, label }: { checked: boolean; onChange: () => void; label: string }) {
+function Check_({ checked, onChange, label, saved }: { checked: boolean; onChange: () => void; label: string; saved?: boolean }) {
+  // Saved items are locked: a green tick, not a control.
+  if (saved) {
+    return (
+      <span role="img" aria-label={`Saved: ${label}`} title="Saved to your Ideas board" className="grid size-5 shrink-0 place-items-center rounded-md bg-success text-white">
+        <Check className="size-3.5" strokeWidth={3} />
+      </span>
+    );
+  }
   return (
     <button
       type="button"
@@ -47,9 +55,23 @@ export function DumpReview({ block, messageId }: { block: Dump; messageId: strin
     () => ({ ideas: block.ideas.map((i) => i.id), plans: block.plans.map((p) => p.id), todos: block.todos.map((t) => t.id) }),
     [block],
   );
-  const [sel, setSel] = useState(() => ({ ideas: new Set(all.ideas), plans: new Set(all.plans), todos: new Set(all.todos) }));
-  const total = all.ideas.length + all.plans.length + all.todos.length;
-  const chosen = sel.ideas.size + sel.plans.size + sel.todos.size;
+  // Items already saved are locked. (Older dumps only have the all-or-nothing flag.)
+  const saved = useMemo(
+    () => new Set(block.saved ? [...all.ideas, ...all.plans, ...all.todos] : (block.savedIds ?? [])),
+    [block.saved, block.savedIds, all],
+  );
+  const open = useMemo(
+    () => ({ ideas: all.ideas.filter((id) => !saved.has(id)), plans: all.plans.filter((id) => !saved.has(id)), todos: all.todos.filter((id) => !saved.has(id)) }),
+    [all, saved],
+  );
+  // First visit: everything ticked. After a partial save, what's left starts unticked (you left it out on purpose).
+  const [sel, setSel] = useState(() => {
+    const none = saved.size === 0;
+    return { ideas: new Set(none ? open.ideas : []), plans: new Set(none ? open.plans : []), todos: new Set(none ? open.todos : []) };
+  });
+  const total = open.ideas.length + open.plans.length + open.todos.length; // still savable
+  const chosen = [...sel.ideas, ...sel.plans, ...sel.todos].filter((id) => !saved.has(id)).length;
+  const savedCount = all.ideas.length + all.plans.length + all.todos.length - total;
 
   const toggle = (group: "ideas" | "plans" | "todos", id: string) =>
     setSel((s) => {
@@ -58,20 +80,21 @@ export function DumpReview({ block, messageId }: { block: Dump; messageId: strin
       return { ...s, [group]: next };
     });
   const setGroup = (value: boolean) =>
-    setSel({ ideas: new Set(value ? all.ideas : []), plans: new Set(value ? all.plans : []), todos: new Set(value ? all.todos : []) });
+    setSel({ ideas: new Set(value ? open.ideas : []), plans: new Set(value ? open.plans : []), todos: new Set(value ? open.todos : []) });
 
   const save = () =>
     start(async () => {
       if (!messageId) return;
-      const r = await proposeSaveItems(messageId, { ideas: [...sel.ideas], plans: [...sel.plans], todos: [...sel.todos] });
+      const r = await proposeSaveItems(messageId, { ideas: [...sel.ideas].filter((i) => !saved.has(i)), plans: [...sel.plans].filter((i) => !saved.has(i)), todos: [...sel.todos].filter((i) => !saved.has(i)) });
       if (!r.ok) toast.error(r.error ?? "Couldn't prepare that.");
       else router.refresh();
     });
 
+  const n = { ideas: [...sel.ideas].filter((i) => !saved.has(i)).length, plans: [...sel.plans].filter((i) => !saved.has(i)).length, todos: [...sel.todos].filter((i) => !saved.has(i)).length };
   const parts = [
-    sel.ideas.size && `${sel.ideas.size} idea${sel.ideas.size > 1 ? "s" : ""}`,
-    sel.plans.size && `${sel.plans.size} plan${sel.plans.size > 1 ? "s" : ""}`,
-    sel.todos.size && `${sel.todos.size} to-do${sel.todos.size > 1 ? "s" : ""}`,
+    n.ideas && `${n.ideas} idea${n.ideas > 1 ? "s" : ""}`,
+    n.plans && `${n.plans} plan${n.plans > 1 ? "s" : ""}`,
+    n.todos && `${n.todos} to-do${n.todos > 1 ? "s" : ""}`,
   ].filter(Boolean);
 
   return (
@@ -85,10 +108,11 @@ export function DumpReview({ block, messageId }: { block: Dump; messageId: strin
         <Section title={`Ideas · ${block.ideas.length}`} hint="→ Ideas board">
           <div className="grid gap-3 md:grid-cols-2">
             {block.ideas.map((idea) => {
-              const on = sel.ideas.has(idea.id);
+              const isSaved = saved.has(idea.id);
+              const on = !isSaved && sel.ideas.has(idea.id);
               return (
-                <div key={idea.id} className={cn("flex gap-3 rounded-2xl border-2 p-4", on ? "border-ink" : "border-border")}>
-                  <Check_ checked={on} onChange={() => toggle("ideas", idea.id)} label={`Select idea: ${idea.title}`} />
+                <div key={idea.id} className={cn("flex gap-3 rounded-2xl border-2 p-4", isSaved ? "border-success/40 bg-success-soft/40" : on ? "border-ink" : "border-border")}>
+                  <Check_ checked={on} saved={isSaved} onChange={() => toggle("ideas", idea.id)} label={`Select idea: ${idea.title}`} />
                   <div className="min-w-0">
                     <p className="font-semibold leading-snug text-ink">{idea.title}</p>
                     {idea.hook && <p className="mt-1 text-sm text-muted-foreground">Hook: “{idea.hook}”</p>}
@@ -110,7 +134,7 @@ export function DumpReview({ block, messageId }: { block: Dump; messageId: strin
           <ul className="space-y-3">
             {block.plans.map((plan) => (
               <li key={plan.id} className="flex gap-3">
-                <Check_ checked={sel.plans.has(plan.id)} onChange={() => toggle("plans", plan.id)} label={`Select plan: ${plan.goal}`} />
+                <Check_ checked={sel.plans.has(plan.id)} saved={saved.has(plan.id)} onChange={() => toggle("plans", plan.id)} label={`Select plan: ${plan.goal}`} />
                 <div>
                   <p className="text-[15px] font-medium text-ink">{plan.goal}</p>
                   {plan.timeframe && <p className="text-sm text-muted-foreground">{plan.timeframe}</p>}
@@ -127,7 +151,7 @@ export function DumpReview({ block, messageId }: { block: Dump; messageId: strin
           <ul className="space-y-2.5">
             {block.todos.map((t) => (
               <li key={t.id} className="flex items-center gap-3">
-                <Check_ checked={sel.todos.has(t.id)} onChange={() => toggle("todos", t.id)} label={`Select to-do: ${t.text}`} />
+                <Check_ checked={sel.todos.has(t.id)} saved={saved.has(t.id)} onChange={() => toggle("todos", t.id)} label={`Select to-do: ${t.text}`} />
                 <span className="flex-1 text-[15px] text-ink">{t.text}</span>
                 {t.due && <span className="text-sm text-muted-foreground">{t.due}</span>}
               </li>
@@ -159,22 +183,23 @@ export function DumpReview({ block, messageId }: { block: Dump; messageId: strin
         </Section>
       )}
 
-      {total > 0 && (
+      {(total > 0 || savedCount > 0) && (
         <div className="surface sticky bottom-28 flex flex-wrap items-center gap-3 p-4">
-          {block.saved ? (
-            <p className="flex items-center gap-2 font-semibold text-ink"><Check className="size-5 text-success" /> Saved to your Ideas board</p>
+          {total === 0 ? (
+            <p className="flex items-center gap-2 font-semibold text-ink"><Check className="size-5 text-success" /> All saved to your Ideas board</p>
           ) : (
             <>
               <p className="text-[15px] text-ink">
                 <b>{chosen} of {total} selected</b>
                 {parts.length > 0 && <span className="text-muted-foreground"> · {parts.join(", ")}</span>}
+                {savedCount > 0 && <span className="ml-2 inline-flex items-center gap-1 text-sm text-success"><Check className="size-3.5" />{savedCount} already saved</span>}
               </p>
               <button type="button" onClick={() => setGroup(chosen !== total)} className="text-sm font-semibold text-violet hover:underline">
                 {chosen === total ? "Clear all" : "Select all"}
               </button>
               <Button className="ml-auto" disabled={chosen === 0 || pending || !messageId} onClick={save}>
                 {pending && <Loader2 className="animate-spin" />}
-                Save {chosen} item{chosen === 1 ? "" : "s"}
+                {chosen === 0 ? "Select items to save" : `Save ${chosen} item${chosen === 1 ? "" : "s"}${savedCount > 0 ? " more" : ""}`}
               </Button>
             </>
           )}

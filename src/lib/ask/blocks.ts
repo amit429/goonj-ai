@@ -27,7 +27,10 @@ export type Block =
       todos: DumpTodo[];
       questions: string[];
       research: string[];
+      /** True once every idea, plan and to-do has been saved. */
       saved: boolean;
+      /** Ids of the items already saved, so they can be locked while the rest stay selectable. */
+      savedIds?: string[];
     }
   | { type: "angles"; items: Angle[] }
   | { type: "facts"; items: { label: string; value: string; sub: string }[] }

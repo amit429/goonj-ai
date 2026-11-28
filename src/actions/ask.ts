@@ -59,14 +59,21 @@ export async function proposeSaveItems(
   const message = await db.message.findFirst({ where: { id: z.string().uuid().parse(messageId), thread: { userId: user.id } } });
   const dump = (message?.blocks as Block[] | undefined)?.find((b) => b.type === "dump");
   if (!message || !dump || dump.type !== "dump") return { ok: false, error: "That brain dump isn't available." };
-  if (dump.saved) return { ok: false, error: "This dump is already saved." };
+  // Already-saved items are never saved again, even if this page is stale.
+  const done = new Set(dump.saved ? [...dump.ideas, ...dump.plans, ...dump.todos].map((i) => i.id) : (dump.savedIds ?? []));
+  const fresh = (ids: string[]) => ids.filter((id) => !done.has(id));
+  const pick = { ideas: fresh(sel.ideas), plans: fresh(sel.plans), todos: fresh(sel.todos) };
+  if (pick.ideas.length + pick.plans.length + pick.todos.length === 0) {
+    return { ok: false, error: sel.ideas.length + sel.plans.length + sel.todos.length ? "Those are already saved." : "Tick at least one item to save." };
+  }
 
   const args: SaveItemsArgs = {
     origin: "dump",
     messageId: message.id,
-    ideas: dump.ideas.filter((i) => sel.ideas.includes(i.id)).map((i) => ({ title: i.title, hook: i.hook, format: i.format, pillar: i.pillar, why: i.basis })),
-    plans: dump.plans.filter((p) => sel.plans.includes(p.id)).map((p) => ({ goal: p.goal, steps: p.steps, timeframe: p.timeframe })),
-    todos: dump.todos.filter((t) => sel.todos.includes(t.id)).map((t) => ({ text: t.text, due: t.due })),
+    itemIds: [...pick.ideas, ...pick.plans, ...pick.todos],
+    ideas: dump.ideas.filter((i) => pick.ideas.includes(i.id)).map((i) => ({ title: i.title, hook: i.hook, format: i.format, pillar: i.pillar, why: i.basis })),
+    plans: dump.plans.filter((p) => pick.plans.includes(p.id)).map((p) => ({ goal: p.goal, steps: p.steps, timeframe: p.timeframe })),
+    todos: dump.todos.filter((t) => pick.todos.includes(t.id)).map((t) => ({ text: t.text, due: t.due })),
   };
   const total = args.ideas.length + args.plans.length + args.todos.length;
   if (total === 0) return { ok: false, error: "Tick at least one item to save." };
