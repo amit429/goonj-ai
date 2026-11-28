@@ -10,26 +10,45 @@ import type { AnswerSources, Block, UserMeta } from "@/lib/ask/blocks";
 import { cn } from "@/lib/utils";
 import { useAsk } from "./ask-provider";
 import { BlockView } from "./blocks";
+import { BrainstormArt, DumpArt, QuestionsArt } from "./tab-art";
 
 export type ThreadKind = "ask" | "brainstorm" | "dump";
 export type ThreadItem = { id: string; title: string; kind: ThreadKind; summary: string | null; updatedAt: string };
 export type MessageItem = { id: string; role: "user" | "goonj"; text: string; blocks: Block[]; meta: Record<string, unknown> };
 export type Using = { pillars: string[]; niches: string[]; facts: { label: string; value: string }[]; pastDumps: string[] };
 
-const TABS: { id: ThreadKind; label: string }[] = [
-  { id: "ask", label: "Questions" },
-  { id: "dump", label: "Brain dumps" },
-  { id: "brainstorm", label: "Brainstorms" },
-];
+/** Everything that changes with the tab: colour, words, picture and examples. */
+const TAB_CONTENT: Record<ThreadKind, {
+  label: string; active: string; soft: string; title: string; subtitle: string; verb: string;
+  Art: () => React.JSX.Element; steps: string[]; examples: string[];
+}> = {
+  ask: {
+    label: "Questions", active: "bg-violet text-white", soft: "bg-violet-soft text-violet",
+    title: "Ask your page anything", subtitle: "Questions about your own posts, answered with the numbers and the posts behind them.",
+    verb: "Ask", Art: QuestionsArt, steps: ["Ask with your own conditions", "Get the answer, table and posts", "Track it every week"],
+    examples: ["October ke reels jo raat 8 baje ke baad post hue, baaki se compare karo", "Meri last reel kyun nahi chali?", "Carousels vs reels, last 60 days"],
+  },
+  dump: {
+    label: "Brain dumps", active: "bg-lime text-ink", soft: "bg-lime-soft text-[#3f5a00]",
+    title: "Dump it all out loud", subtitle: "Ramble for a few minutes. Goonj sorts it into ideas, plans, to-dos and open questions — you save only what you tick.",
+    verb: "Dump", Art: DumpArt, steps: ["Talk, no structure needed", "Review the sorted sheet", "Save what you tick, after one yes"],
+    examples: [
+      "Random thoughts for December: Goa series under 5K, Zostel ko reply karna hai, aur check karna hai ki travel creators kya rate lete hain.",
+      "Okay random thoughts. Har Monday Wednesday Friday ek reel post karunga, hostel food ka part 2 banana hai, aur carousel ka idea bhi hai.",
+    ],
+  },
+  brainstorm: {
+    label: "Brainstorms", active: "bg-orange text-ink", soft: "bg-orange-soft text-[#b4600f]",
+    title: "Think it through with Goonj", subtitle: "Say a half-formed idea. Goonj asks one question at a time, offers angles, and pushes back with your own numbers.",
+    verb: "Brainstorm", Art: BrainstormArt, steps: ["Share the idea as it is", "Answer one question at a time", "Keep the angles you like"],
+    examples: ["Soch raha hoon travel ke saath thoda finance content bhi try karun", "Should I start a weekly series on hostel food?"],
+  },
+};
+const TABS = (Object.keys(TAB_CONTENT) as ThreadKind[]).map((id) => ({ id, ...TAB_CONTENT[id] }));
 const KIND_BADGE: Record<ThreadKind, { label: string; cls: string }> = {
   ask: { label: "Analytics", cls: "bg-violet-soft text-violet" },
   dump: { label: "Brain dump", cls: "bg-lime-soft text-[#3f5a00]" },
-  brainstorm: { label: "Brainstorm", cls: "bg-[#fde4ec] text-[#b4235b]" },
-};
-const TRY_ASKING: Record<ThreadKind, string[]> = {
-  ask: ["Weekend vs weekday reels, last 2 months", "Mere top 10 reels jinme trending audio tha", "Kaunsa hook type sabse accha chala?"],
-  dump: ["Okay random thoughts for December content…", "Agle mahine budget travel pe focus karna hai, Goa under 5K series, aur brand deals bhi chahiye…"],
-  brainstorm: ["Soch raha hoon travel ke saath thoda finance content bhi try karun", "Should I start a weekly series on hostel food?"],
+  brainstorm: { label: "Brainstorm", cls: "bg-orange-soft text-[#b4600f]" },
 };
 
 function UserBubble({ text, meta }: { text: string; meta: Partial<UserMeta> }) {
@@ -73,12 +92,10 @@ function WhatYouSaid({ text, raw }: { text: string; raw?: string }) {
 }
 
 export function AskView({
-  threads, activeId, kind, messages, using,
-}: { threads: ThreadItem[]; activeId: string | null; kind: ThreadKind | null; messages: MessageItem[]; using: Using | null }) {
+  threads, activeId, kind, tab, messages, using,
+}: { threads: ThreadItem[]; activeId: string | null; kind: ThreadKind | null; tab: ThreadKind; messages: MessageItem[]; using: Using | null }) {
   const router = useRouter();
   const { live, send, clearLive } = useAsk();
-  // Opens on the tab of the thread you are in; Questions otherwise.
-  const [tab, setTab] = useState<ThreadKind>(kind ?? "ask");
   const [query, setQuery] = useState("");
   const [saving, startSaving] = useTransition();
   const endRef = useRef<HTMLDivElement>(null);
@@ -93,12 +110,14 @@ export function AskView({
   const liveHere = live && (!live.threadId || live.threadId === activeId || !activeId);
   const askHere = (q: string) => send(q, { via: "typed" }, activeId ?? undefined);
   const shown = messages;
-  const effectiveKind: ThreadKind = kind ?? (liveHere && live?.blocks[0]?.type === "dump" ? "dump" : liveHere && live?.blocks.some((b) => b.type === "angles" || b.type === "facts") ? "brainstorm" : "ask");
+  // The thread's real type drives the layout; the tab only supplies defaults (examples, empty state).
+  const threadKind: ThreadKind | null = kind ?? (liveHere && live?.blocks[0]?.type === "dump" ? "dump" : liveHere && live?.blocks.some((b) => b.type === "angles" || b.type === "facts") ? "brainstorm" : null);
+  const effectiveKind: ThreadKind = threadKind ?? tab;
   const filtered = threads.filter((t) => t.kind === tab && t.title.toLowerCase().includes(query.toLowerCase()));
 
   const firstUser = shown.find((m) => m.role === "user");
-  const dumpLayout = effectiveKind === "dump";
-  const brainstormLayout = effectiveKind === "brainstorm";
+  const dumpLayout = threadKind === "dump";
+  const brainstormLayout = threadKind === "brainstorm";
   const lastSources = [...shown].reverse().map((m) => (m.meta as { sources?: AnswerSources }).sources).find(Boolean);
   const panel = (liveHere && live?.sources) || lastSources || null;
   const kept = shown.flatMap((m) => m.blocks.flatMap((b) => (b.type === "angles" ? b.items : []))).filter((a) => a.status === "kept");
@@ -114,12 +133,24 @@ export function AskView({
   const conversation = (
     <section className="min-w-0 space-y-4 pb-56">
       {messages.length === 0 && !live && (
-        <div className="surface p-8 text-center">
-          <h2 className="text-xl font-bold text-ink">Ask, dump or brainstorm</h2>
-          <p className="mt-2 text-muted-foreground">Hold Space or tap the mic. Try one of these:</p>
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
-            {["October ke reels jo raat 8 baje ke baad post hue, baaki se compare karo", "Okay random thoughts for December content, Goa series, budget travel, brand deals bhi chahiye aur rates check karne hain, and a reel on hostel food", "Soch raha hoon travel ke saath thoda finance content bhi try karun"].map((q) => (
-              <button key={q} onClick={() => send(q, { via: "typed" }, "")} className="max-w-sm rounded-full border border-border bg-white px-3.5 py-1.5 text-left text-sm hover:bg-accent">{q.length > 70 ? `${q.slice(0, 68)}…` : q}</button>
+        <div key={tab} className="surface animate-in fade-in slide-in-from-bottom-2 p-8 text-center duration-300">
+          <div className="flex justify-center">{(() => { const Art = TAB_CONTENT[tab].Art; return <Art />; })()}</div>
+          <span className={cn("mt-4 inline-block rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide", TAB_CONTENT[tab].soft)}>{TAB_CONTENT[tab].label}</span>
+          <h2 className="mt-3 text-2xl font-bold tracking-tight text-ink">{TAB_CONTENT[tab].title}</h2>
+          <p className="mx-auto mt-2 max-w-md text-muted-foreground">{TAB_CONTENT[tab].subtitle}</p>
+          <ol className="mx-auto mt-5 grid max-w-xl gap-2 text-left sm:grid-cols-3">
+            {TAB_CONTENT[tab].steps.map((step, i) => (
+              <li key={step} className="flex items-start gap-2 rounded-xl bg-muted/70 p-3 text-sm text-ink">
+                <span className={cn("grid size-5 shrink-0 place-items-center rounded-full text-xs font-bold", TAB_CONTENT[tab].active)}>{i + 1}</span>{step}
+              </li>
+            ))}
+          </ol>
+          <p className="mt-6 text-sm font-medium text-ink">Hold <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">Space</kbd> and say it, or try one:</p>
+          <div className="mt-3 flex flex-col items-center gap-2">
+            {TAB_CONTENT[tab].examples.map((q) => (
+              <button key={q} onClick={() => send(q, { via: "typed" }, "")} className="max-w-xl rounded-2xl border border-border bg-white px-4 py-2 text-left text-sm text-ink hover:bg-accent">
+                {q.length > 110 ? `${q.slice(0, 108)}…` : q}
+              </button>
             ))}
           </div>
         </div>
@@ -154,7 +185,7 @@ export function AskView({
         ) : (
           <>
             <h1 className="text-3xl font-bold tracking-tight text-ink">Ask</h1>
-            <p className="text-muted-foreground">Questions, brain dumps and brainstorms — all in one inbox.</p>
+            <p className="text-muted-foreground">{TAB_CONTENT[tab].subtitle}</p>
           </>
         )}
       </div>
@@ -170,11 +201,23 @@ export function AskView({
           </button>
         </div>
       ) : (
-        <div role="tablist" aria-label="Thread type" className="inline-flex rounded-xl bg-white p-1 ring-1 ring-border">
+        <nav role="tablist" aria-label="Thread type" className="inline-flex gap-1 rounded-2xl bg-white p-1 ring-1 ring-border">
           {TABS.map((t) => (
-            <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={cn("rounded-lg px-3.5 py-1.5 text-sm font-medium", tab === t.id ? "bg-muted text-ink" : "text-muted-foreground hover:text-ink")}>{t.label}</button>
+            <Link
+              key={t.id}
+              href={t.id === "ask" ? "/ask" : `/ask?tab=${t.id}`}
+              role="tab"
+              aria-selected={tab === t.id}
+              className={cn(
+                "rounded-xl px-4 py-2 text-sm font-semibold transition-all",
+                tab === t.id ? `${t.active} shadow-sm` : "text-muted-foreground hover:bg-accent hover:text-ink",
+              )}
+            >
+              {t.label}
+              {tab === t.id && <span className="sr-only"> (selected)</span>}
+            </Link>
           ))}
-        </div>
+        </nav>
       )}
     </div>
   );
@@ -202,7 +245,7 @@ export function AskView({
                 <Search className="size-4 text-muted-foreground" />
                 <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search threads" aria-label="Search threads" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
               </label>
-              <Link href="/ask" className="mt-2 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-violet hover:bg-accent"><Plus className="size-4" /> New thread</Link>
+              <Link href={tab === "ask" ? "/ask" : `/ask?tab=${tab}`} className="mt-2 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-violet hover:bg-accent"><Plus className="size-4" /> New {TAB_CONTENT[tab].verb.toLowerCase()}</Link>
               <ul className="mt-1 space-y-1">
                 {filtered.map((t) => (
                   <li key={t.id}>
@@ -256,9 +299,9 @@ export function AskView({
               </div>
             )}
             <div className="surface p-4">
-              <h3 className="font-semibold text-ink">Try asking</h3>
+              <h3 className="font-semibold text-ink">{effectiveKind === "ask" ? "Try asking" : effectiveKind === "dump" ? "Try dumping" : "Try brainstorming"}</h3>
               <ul className="mt-3 space-y-2">
-                {TRY_ASKING[effectiveKind].map((q) => (
+                {TAB_CONTENT[effectiveKind].examples.map((q) => (
                   <li key={q}><button onClick={() => send(q, { via: "typed" }, activeId ?? undefined)} className="w-full rounded-xl bg-muted px-3 py-2.5 text-left text-sm text-ink hover:bg-accent">&ldquo;{q.length > 80 ? `${q.slice(0, 78)}…` : q}&rdquo;</button></li>
                 ))}
               </ul>

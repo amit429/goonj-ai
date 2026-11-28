@@ -21,6 +21,7 @@ export default async function AskThreadPage({ params }: PageProps<"/ask/[threadI
         threads={threads.map((t) => ({ ...t, updatedAt: t.updatedAt.toISOString() }))}
         activeId={thread.id}
         kind={thread.kind}
+        tab={thread.kind}
         using={thread.kind === "brainstorm" ? await usingFor(user.id, user.preferredLang) : null}
         messages={thread.messages.map((m) => ({ id: m.id, role: m.role, text: m.text, blocks: m.blocks as Block[], meta: m.meta as Record<string, unknown> }))}
       />

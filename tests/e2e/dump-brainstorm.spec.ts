@@ -25,6 +25,19 @@ test("the tabs are Questions, Brain dumps and Brainstorms (no All, no Research)"
   for (const name of ["Questions", "Brain dumps", "Brainstorms"]) await expect(page.getByRole("tab", { name })).toBeVisible();
   for (const name of ["All", "Research"]) await expect(page.getByRole("tab", { name, exact: true })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Questions" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "Ask your page anything" })).toBeVisible();
+
+  // Each tab is its own mode: its own heading, steps and examples.
+  await page.getByRole("tab", { name: "Brain dumps" }).click();
+  await expect(page).toHaveURL(/tab=dump/);
+  await expect(page.getByRole("tab", { name: "Brain dumps" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "Dump it all out loud" })).toBeVisible();
+  await expect(page.getByText("Save what you tick, after one yes")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Brainstorms" }).click();
+  await expect(page.getByRole("heading", { name: "Think it through with Goonj" })).toBeVisible();
+  await expect(page.getByText("Answer one question at a time")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dump it all out loud" })).toHaveCount(0);
 });
 
 test("brain dump becomes a review sheet; only ticked items are saved, after one yes", async ({ page }) => {
