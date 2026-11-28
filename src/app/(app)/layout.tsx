@@ -1,3 +1,5 @@
+import { AskProvider } from "@/components/ask/ask-provider";
+import { VoiceBar } from "@/components/voice/voice-bar";
 import { MobileHeader, MobileTabs } from "@/components/shell/mobile-nav";
 import { Sidebar } from "@/components/shell/sidebar";
 import type { ShellUser } from "@/components/shell/user-menu";
@@ -19,6 +21,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const shellUser: ShellUser = { name: user.name, email: user.email, isDemo: user.isDemo };
 
   return (
+    <AskProvider>
     <div className="min-h-dvh lg:flex lg:gap-4 lg:p-3">
       <div className="hidden lg:block">
         <Sidebar user={shellUser} mode={modeOf(capabilities)} />
@@ -26,6 +29,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <MobileHeader user={shellUser} />
       <main className="min-w-0 flex-1 px-4 pb-24 pt-2 lg:px-2 lg:pb-8 lg:pt-1">{children}</main>
       <MobileTabs />
+      <VoiceBar engine={capabilities.speech} dictionary={[]} />
     </div>
+    </AskProvider>
   );
 }

@@ -85,7 +85,7 @@ export async function POST(request: Request) {
         for (const block of answer.blocks) if (!streamed.has(block)) send("block", block);
         if (answer.sources) send("sources", answer.sources);
 
-        const message = await addAnswer(threadId, answer.blocks, { ...answer.meta, by }, answer.summary);
+        const message = await addAnswer(threadId, answer.blocks, { ...answer.meta, by, sources: answer.sources }, answer.summary);
         send("done", { messageId: message.id });
       } catch (error) {
         console.error("[ask] turn failed", error);

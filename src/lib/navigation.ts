@@ -36,7 +36,7 @@ export const NAV_SECTIONS: NavSection[] = [
     title: "Workspace",
     items: [
       { href: "/home", label: "Home", icon: Home, ready: true },
-      { href: "/ask", label: "Ask", icon: MessageCircle, ready: false },
+      { href: "/ask", label: "Ask", icon: MessageCircle, ready: true },
       { href: "/ideas", label: "Ideas & scripts", icon: Lightbulb, ready: false },
       { href: "/calendar", label: "Calendar", icon: CalendarDays, ready: false },
       { href: "/deals", label: "Brand deals", icon: Briefcase, ready: false },

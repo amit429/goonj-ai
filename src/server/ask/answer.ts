@@ -188,8 +188,8 @@ function followupsFor(q: PostQuery): string[] {
   if (q.compareTo === "rest" && !q.filters?.language) items.push("Sirf Hindi wale reels");
   if (q.filters?.type?.[0] === "reel") items.push("Same for carousels");
   if (q.groupBy !== "hookType") items.push("Kaunsa hook type sabse accha chala?");
-  items.push("Ye har hafte track karo");
-  return items.slice(0, 3);
+  // Tracking is always on offer; the other suggestions fill the remaining two slots.
+  return [...items.slice(0, 2), "Ye har hafte track karo"];
 }
 
 async function answerQuery(text: string, query: PostQuery, ctx: AskContext, emit: Emit): Promise<Answer> {

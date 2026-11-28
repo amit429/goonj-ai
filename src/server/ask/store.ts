@@ -28,6 +28,7 @@ export type AnswerMeta = {
   query?: PostQuery;
   headline?: string;
   by?: "gemini" | "rules";
+  sources?: import("@/lib/ask/blocks").AnswerSources;
 };
 
 export async function addAnswer(threadId: string, blocks: Block[], meta: AnswerMeta, summary?: string) {
