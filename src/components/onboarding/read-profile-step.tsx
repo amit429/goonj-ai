@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { PostTile } from "./post-tile";
 
 type Status = "pending" | "running" | "done" | "error";
-const STAGES: ReadStage[] = ["posts", "themes", "rhythm", "similar"];
+const STAGES: ReadStage[] = ["posts", "themes", "rhythm"];
 const BAR_COLOURS = ["bg-violet", "bg-orange", "bg-sky", "bg-[#8b7cf6]", "bg-[#c0267a]"];
 
 type Props = {
@@ -19,13 +19,13 @@ type Props = {
   initialRead: FirstRead | null;
 };
 
-const isComplete = (read: FirstRead | null) => Boolean(read && read.themes && read.similar !== undefined);
+const isComplete = (read: FirstRead | null) => Boolean(read && read.themes && read.bestWindow !== undefined);
 
 export function ReadProfileStep({ account, initialRead }: Props) {
   const [read, setRead] = useState<FirstRead | null>(initialRead);
   const [status, setStatus] = useState<Record<ReadStage, Status>>(() => {
     const done = isComplete(initialRead);
-    return { posts: done ? "done" : "pending", themes: done ? "done" : "pending", rhythm: done ? "done" : "pending", similar: done ? "done" : "pending" };
+    return { posts: done ? "done" : "pending", themes: done ? "done" : "pending", rhythm: done ? "done" : "pending" };
   });
   const [error, setError] = useState<string | null>(null);
   const [continuing, startContinue] = useTransition();
@@ -63,7 +63,6 @@ export function ReadProfileStep({ account, initialRead }: Props) {
     { label: "Hooks in the first 3 seconds", status: status.posts, detail: read ? `${read.hooksRead}/${read.reelsRead}` : "" },
     { label: "Themes and niche signals", status: status.themes, detail: "" },
     { label: "Best times and posting rhythm", status: status.rhythm, detail: "" },
-    { label: "Similar creators to watch", status: status.similar, detail: read?.similar ? `${read.similar.length} found` : "" },
   ];
 
   return (

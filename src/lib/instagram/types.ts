@@ -54,6 +54,22 @@ export type IgAccountHit = {
   label: string | null;
 };
 
+/** What to search for when looking for the creators of a niche. */
+export type NicheSeed = { keywords: string[]; hashtags: string[] };
+
+/** A creator found while searching a niche, before their real numbers are measured. */
+export type NicheCandidate = {
+  igUserId: string | null;
+  username: string;
+  fullName: string | null;
+  followers: number | null;
+  isPrivate: boolean;
+  isVerified: boolean;
+  profilePicUrl: string | null;
+  /** Their best reel's views seen in the search results: a free first signal of who performs. */
+  bestViews: number | null;
+};
+
 export type ProviderErrorCode =
   | "NOT_FOUND"
   | "PRIVATE"

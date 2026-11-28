@@ -77,6 +77,11 @@ export type SimilarCreator = {
 };
 
 /** The "first read" of a page, built stage by stage on the Read profile step. */
+import type { NicheCreator } from "@/lib/niche/rank";
+
+/** The top creators of the niches the user chose, as ranked when they were found. */
+export type TopCreators = { nicheIds: string[]; creators: NicheCreator[] };
+
 export type FirstRead = {
   postsRead: number;
   reelsRead: number;
@@ -92,7 +97,7 @@ export type FirstRead = {
   suggestedNiches?: NicheChoice[];
   /** Filled by the rhythm stage. */
   bestWindow?: { label: string; lift: number; posts: number } | null;
-  /** Filled by the similar-creators stage. */
-  similar?: SimilarCreator[];
+  /** Filled on the Goals step, from the niches the user chose. */
+  topCreators?: TopCreators;
   analysedWith?: "gemini" | "rules";
 };

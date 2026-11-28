@@ -10,7 +10,7 @@
  * Deliberately free of server-only imports so the seed script can use it.
  */
 import { hookTextOf, hookTypeOf, median, type HookType } from "@/lib/insights/features";
-import type { IgAccountHit, IgPost, IgProfile, MediaKind } from "@/lib/instagram/types";
+import type { IgAccountHit, IgPost, IgProfile, MediaKind, NicheCandidate, NicheSeed } from "@/lib/instagram/types";
 
 // ─── Deterministic randomness ───────────────────────────────────────────────
 
@@ -477,6 +477,28 @@ export function sampleFollowerHistory(username: string, now = new Date()): { dat
     history.push({ date: new Date(today.getTime() - d * 86400_000), followers });
   }
   return history;
+}
+
+/** Sample creators whose niche matches the seed's words (travel, food, fitness have some). */
+export function sampleNicheCandidates(seed: NicheSeed): NicheCandidate[] {
+  const words = [...seed.keywords, ...seed.hashtags].join(" ").toLowerCase();
+  const matches = (spec: AccountSpec) => {
+    const text = `${spec.niche} ${spec.biography} ${spec.category}`.toLowerCase();
+    if (/travel|trek|hostel/.test(words)) return /travel|trip|trek|hostel|rail|backpack/.test(text);
+    if (/food|street|dhaba/.test(words)) return /food|dhaba|paratha/.test(text);
+    if (/fitness|gym|diet/.test(words)) return /fitness|gym|diet|trainer/.test(text);
+    return false;
+  };
+  return SPECS.filter(matches).map((spec) => ({
+    igUserId: sampleIgUserId(spec.username),
+    username: spec.username,
+    fullName: spec.fullName,
+    followers: spec.followers,
+    isPrivate: false,
+    isVerified: false,
+    profilePicUrl: null,
+    bestViews: Math.round(spec.medianViews * 3),
+  }));
 }
 
 export function sampleUsernameForId(igUserId: string): string | null {

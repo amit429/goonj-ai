@@ -38,14 +38,19 @@ test.describe("onboarding", () => {
     await expect(page.getByRole("heading", { name: "Your mix" }).locator("..").getByText("Fitness & health")).toBeVisible();
     await page.getByRole("button", { name: "Continue" }).click();
 
-    // Step 5 — Goals
+    // Step 5 — Goals: the top creators of the chosen niches, ranked, never the user's own account
     await expect(page).toHaveURL(/\/onboarding\/goals/);
+    await expect(page.getByRole("heading", { name: "Top creators in your niche" })).toBeVisible();
+    await expect(page.getByText(/Ranked by median views over their last 12 reels/)).toBeVisible();
+    await expect(page.getByRole("button", { name: /^(Watch|Stop watching) @/ }).first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText("median views").first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "@kabir.onthego" })).toHaveCount(0);
     await page.getByRole("button", { name: "Grow followers" }).click();
     await page.getByRole("button", { name: "100K" }).click();
     await page.getByRole("button", { name: "Continue" }).click();
 
     // Step 6 — Voice, then Home
-    await expect(page).toHaveURL(/\/onboarding\/voice/);
+    await expect(page).toHaveURL(/\/onboarding\/voice/, { timeout: 30_000 });
     await expect(page.getByRole("heading", { name: "Now just talk." })).toBeVisible();
     await page.getByRole("button", { name: "Go to my home" }).click();
     await expect(page).toHaveURL(/\/home/);

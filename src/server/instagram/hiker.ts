@@ -9,10 +9,11 @@
  * - requests are spaced to the plan's rate (1/s on trial, read from /sys/balance)
  * - responses are parsed defensively: unknown fields fail soft
  */
-import type { IgAccountHit, IgPost, IgProfile, MediaKind } from "@/lib/instagram/types";
+import type { IgAccountHit, IgPost, IgProfile, MediaKind, NicheCandidate, NicheSeed } from "@/lib/instagram/types";
 import { ProviderError } from "@/lib/instagram/types";
 import type { CacheStore } from "./cache";
 import { cacheKey } from "./cache";
+import { candidatesFromFeed } from "./hiker-niche";
 import type { InstagramProvider } from "./provider";
 
 const BASE_URL = "https://api.hikerapi.com";
@@ -325,6 +326,34 @@ export class HikerProvider implements InstagramProvider {
   async suggestedAccounts(igUserId: string, { limit }: { limit: number }): Promise<IgAccountHit[]> {
     const body = await this.get<unknown>("/v2/user/suggested/profiles", { user_id: igUserId }, TTL.suggestions);
     return collect(body, looksLikeUser).filter(isPublic).map(mapHit).slice(0, limit);
+  }
+
+  /**
+   * Creators found for a niche: top accounts for its first keyword (/gql/topsearch)
+   * plus the owners of the most relevant reels for its first hashtag (/g2/hashtag/medias).
+   * Two requests, cached 12 h; either one failing still returns what the other found.
+   */
+  async nicheCandidates(seed: NicheSeed, { limit }: { limit: number }): Promise<NicheCandidate[]> {
+    const merged = new Map<string, NicheCandidate>();
+    let firstError: unknown = null;
+    const sources: [string, Params][] = [
+      ...seed.keywords.slice(0, 1).map((q): [string, Params] => ["/gql/topsearch", { query: q, flat: "true" }]),
+      ...seed.hashtags.slice(0, 1).map((name): [string, Params] => ["/g2/hashtag/medias", { name }]),
+    ];
+    for (const [path, params] of sources) {
+      try {
+        for (const c of candidatesFromFeed(await this.get<unknown>(path, params, TTL.search))) {
+          const prev = merged.get(c.username);
+          merged.set(c.username, prev ? { ...prev, ...c, followers: c.followers ?? prev.followers, bestViews: Math.max(prev.bestViews ?? 0, c.bestViews ?? 0) || null } : c);
+        }
+      } catch (error) {
+        firstError ??= error;
+        // A bad key or empty balance won't get better on the next call.
+        if (error instanceof ProviderError && (error.code === "UNAUTHORIZED" || error.code === "OUT_OF_BALANCE")) throw error;
+      }
+    }
+    if (merged.size === 0 && firstError) throw firstError;
+    return [...merged.values()].slice(0, limit);
   }
 
   async searchAccounts(query: string, { limit }: { limit: number }): Promise<IgAccountHit[]> {

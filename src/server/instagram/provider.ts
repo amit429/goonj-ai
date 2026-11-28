@@ -4,12 +4,13 @@
  *
  * No server-only import here: the seed script uses the sample provider too.
  */
-import type { IgAccountHit, IgPost, IgProfile } from "@/lib/instagram/types";
+import type { IgAccountHit, IgPost, IgProfile, NicheCandidate, NicheSeed } from "@/lib/instagram/types";
 import { ProviderError } from "@/lib/instagram/types";
 import {
   sampleProfile,
   samplePosts,
   sampleFollowerHistory,
+  sampleNicheCandidates,
   sampleSearch,
   sampleSuggestions,
   sampleUsernameForId,
@@ -26,6 +27,8 @@ export interface InstagramProvider {
   /** Creators similar to this account. */
   suggestedAccounts(igUserId: string, opts: { limit: number }): Promise<IgAccountHit[]>;
   searchAccounts(query: string, opts: { limit: number }): Promise<IgAccountHit[]>;
+  /** Creators who show up for a niche's keywords and hashtags (not yet ranked). */
+  nicheCandidates?(seed: NicheSeed, opts: { limit: number }): Promise<NicheCandidate[]>;
   /** Past daily follower counts, when the source has them (sample data does). */
   followerHistory?(username: string): Promise<{ date: Date; followers: number }[]>;
 }
@@ -58,6 +61,10 @@ export class SampleProvider implements InstagramProvider {
 
   async searchAccounts(query: string, { limit }: { limit: number }): Promise<IgAccountHit[]> {
     return sampleSearch(query).slice(0, limit);
+  }
+
+  async nicheCandidates(seed: NicheSeed, { limit }: { limit: number }): Promise<NicheCandidate[]> {
+    return sampleNicheCandidates(seed).slice(0, limit);
   }
 
   async followerHistory(username: string) {

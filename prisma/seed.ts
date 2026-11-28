@@ -14,7 +14,6 @@ import { basicRead, bestWindow } from "../src/lib/insights/profile-stats";
 import { DEMO_ACCOUNT } from "../src/lib/demo";
 import type { FirstRead, Goals, NicheChoice, Pillar } from "../src/lib/onboarding/schemas";
 import { SampleProvider } from "../src/server/instagram/provider";
-import { sampleSuggestions } from "../src/server/instagram/sample-data";
 import { syncAccount } from "../src/server/instagram/sync";
 
 const connectionString =
@@ -88,13 +87,6 @@ async function seedDemoProfile(userId: string) {
       { id: "food", role: "side" },
     ],
     bestWindow: bestWindow(posts),
-    similar: sampleSuggestions(DEMO_ACCOUNT.handle).map(({ username, fullName, followers, label, igUserId }) => ({
-      username,
-      fullName,
-      followers,
-      label,
-      igUserId,
-    })),
     analysedWith: "rules",
   };
 

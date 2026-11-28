@@ -18,6 +18,8 @@ import { db } from "@/server/db";
 import { providerForHandle, providerForSource, SAMPLE_OWN_ACCOUNTS } from "@/server/instagram";
 import { syncAccount, upsertProfile } from "@/server/instagram/sync";
 import { analyseThemes, basicRead, bestWindow } from "@/server/onboarding/first-read";
+import { allocate, type NicheCreator } from "@/lib/niche/rank";
+import { discoverNicheCreators } from "@/server/niche/discover";
 import {
   advanceTo,
   completeOnboarding,
@@ -131,7 +133,7 @@ export async function confirmInstagram(username: string): Promise<Result<object>
 
 // ─── Step 3: Read profile (one action per stage, run in order) ──────────────
 
-const STAGES = ["posts", "themes", "rhythm", "similar"] as const;
+const STAGES = ["posts", "themes", "rhythm"] as const;
 export type ReadStage = (typeof STAGES)[number];
 
 export async function runReadStage(stage: ReadStage): Promise<Result<{ firstRead: FirstRead }>> {
@@ -167,18 +169,59 @@ export async function runReadStage(stage: ReadStage): Promise<Result<{ firstRead
       case "rhythm": {
         return { ok: true, firstRead: await mergeFirstRead(user.id, { bestWindow: bestWindow(await posts()) }) };
       }
-      case "similar": {
-        const hits = await provider.suggestedAccounts(account.igUserId, { limit: 6 }).catch(() => []);
-        const similar = hits
-          .filter((h) => h.username !== account.username)
-          .map(({ username, fullName, followers, label, igUserId }) => ({ username, fullName, followers, label, igUserId }));
-        return { ok: true, firstRead: await mergeFirstRead(user.id, { similar }) };
-      }
     }
   } catch (error) {
     console.error(`[onboarding] read stage ${stage} failed`, error);
     const code = error instanceof ProviderError ? error.code : "UPSTREAM";
     return { ok: false, error: describeProviderError(code) };
+  }
+}
+
+// ─── Step 5: the top creators of the user's niches ──────────────────────────
+
+/**
+ * The real top creators of the niches the user chose (main first), ranked by
+ * median views — not "accounts similar to yours". Cached by niche, so most
+ * users cost no requests; the user's own result is kept on their profile.
+ */
+export async function discoverTopCreators(): Promise<Result<{ creators: NicheCreator[]; nicheIds: string[] }>> {
+  const user = await userOrRedirect();
+  const profile = await getCreatorProfile(user.id);
+  const account = profile.ownAccount;
+  if (!account) return { ok: false, error: "Pick your Instagram account first." };
+
+  const chosen = nicheChoicesSchema.safeParse(profile.niches);
+  const order = { main: 0, side: 1, try: 2 } as const;
+  const nicheIds = (chosen.success ? [...chosen.data].sort((a, b) => order[a.role] - order[b.role]) : []).map((n) => n.id);
+  if (nicheIds.length === 0) return { ok: false, error: "Choose at least one niche first." };
+
+  const stored = (profile.firstRead as FirstRead | null)?.topCreators;
+  const key = nicheIds.slice(0, 3).join(",");
+  if (stored && stored.nicheIds.join(",") === key && stored.creators.length) return { ok: true, creators: stored.creators, nicheIds: stored.nicheIds };
+
+  const provider = providerForSource(account.source);
+  if (!provider) return { ok: false, error: describeProviderError("UNAVAILABLE") };
+
+  try {
+    const exclude = new Set([account.username]);
+    const picked = new Map<string, NicheCreator>();
+    const leftovers: NicheCreator[] = [];
+    for (const { nicheId, limit } of allocate(nicheIds)) {
+      const { creators } = await discoverNicheCreators({ provider, nicheId, exclude });
+      for (const c of creators.slice(0, limit)) picked.set(c.username, c);
+      leftovers.push(...creators.slice(limit));
+    }
+    // A niche with few creators leaves slots free; fill them from the others' next best.
+    for (const c of leftovers.sort((a, b) => b.medianViews - a.medianViews)) {
+      if (picked.size >= 10) break;
+      if (!picked.has(c.username)) picked.set(c.username, c);
+    }
+    const creators = [...picked.values()].sort((a, b) => b.medianViews - a.medianViews).slice(0, 10);
+    if (creators.length) await mergeFirstRead(user.id, { topCreators: { nicheIds: nicheIds.slice(0, 3), creators } });
+    return { ok: true, creators, nicheIds: nicheIds.slice(0, 3) };
+  } catch (error) {
+    console.error("[onboarding] niche discovery failed", error);
+    return { ok: false, error: describeProviderError(error instanceof ProviderError ? error.code : "UPSTREAM") };
   }
 }
 
@@ -246,9 +289,9 @@ export async function saveGoals(input: z.input<typeof saveGoalsSchema>): Promise
 
   const profile = await getCreatorProfile(user.id);
   const account = profile.ownAccount;
-  const similar = ((profile.firstRead as FirstRead | null)?.similar ?? []).filter((s) =>
-    parsed.data.watch.includes(s.username),
-  );
+  const similar = ((profile.firstRead as FirstRead | null)?.topCreators?.creators ?? [])
+    .filter((c) => parsed.data.watch.includes(c.username))
+    .map((c) => ({ username: c.username, fullName: c.fullName, followers: c.followers, igUserId: c.igUserId }));
 
   await db.creatorProfile.update({
     where: { userId: user.id },
