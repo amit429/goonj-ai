@@ -142,7 +142,7 @@ export function DumpReview({ block, messageId }: { block: Dump; messageId: strin
             {block.questions.map((q) => (
               <div key={q} className="rounded-xl bg-[#fdf0f4] p-3 text-[15px] text-ink">
                 {q}
-                <button type="button" onClick={() => send(`Soch raha hoon: ${q}`, { via: "typed" }, "")} className="mt-1 block text-sm font-semibold text-violet hover:underline">
+                <button type="button" onClick={() => send(q, { via: "typed", context: block.summary }, "", "brainstorm")} className="mt-1 block text-sm font-semibold text-violet hover:underline">
                   Brainstorm this
                 </button>
               </div>

@@ -28,6 +28,7 @@ const bodySchema = z.object({
     .object({
       via: z.enum(["voice", "typed"]),
       raw: z.string().max(MAX_SPOKEN_CHARS).optional(),
+      context: z.string().max(MAX_SPOKEN_CHARS).optional(),
       durationS: z.number().min(0).max(600).optional(),
       language: z.string().max(20).optional(),
       fillersRemoved: z.number().int().min(0).optional(),

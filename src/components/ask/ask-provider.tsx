@@ -4,6 +4,7 @@ import { createContext, useCallback, useEffect, useContext, useMemo, useRef, use
 import { usePathname, useRouter } from "next/navigation";
 import type { AnswerSources, Block, UserMeta } from "@/lib/ask/blocks";
 import { streamAsk } from "@/lib/ask/client";
+import type { AskMode } from "@/lib/ask/plan";
 
 export type LiveTurn = {
   threadId: string | null;
@@ -19,7 +20,7 @@ export type LiveTurn = {
 type AskState = {
   live: LiveTurn | null;
   busy: boolean;
-  send: (text: string, meta?: UserMeta, threadId?: string) => void;
+  send: (text: string, meta?: UserMeta, threadId?: string, mode?: AskMode) => void;
   clearLive: () => void;
 };
 
@@ -49,7 +50,7 @@ export function AskProvider({ children }: { children: React.ReactNode }) {
   }, [pathname]);
 
   const send = useCallback(
-    (text: string, meta: UserMeta = { via: "typed" }, threadId?: string) => {
+    (text: string, meta: UserMeta = { via: "typed" }, threadId?: string, forcedMode?: AskMode) => {
       const current = pathRef.current.match(/^\/ask\/([0-9a-f-]{36})/)?.[1];
       // "" means start a new thread; undefined means continue the one on screen.
       const tid = threadId === "" ? undefined : (threadId ?? current ?? threadRef.current ?? undefined);
@@ -61,7 +62,7 @@ export function AskProvider({ children }: { children: React.ReactNode }) {
       const patch = (fn: (t: LiveTurn) => LiveTurn) => setLive((t) => (t ? fn(t) : t));
       // On the Ask page, the tab in the URL says what the user is doing.
       const tab = new URLSearchParams(window.location.search).get("tab");
-      const mode = pathRef.current === "/ask" && (tab === "dump" || tab === "brainstorm") ? tab : undefined;
+      const mode = forcedMode ?? (pathRef.current === "/ask" && (tab === "dump" || tab === "brainstorm") ? tab : undefined);
       void streamAsk({ text, meta, threadId: tid, mode }, (e) => {
         switch (e.event) {
           case "thread":

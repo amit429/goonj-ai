@@ -66,6 +66,8 @@ export type UserMeta = {
   via: "voice" | "typed";
   /** The words as spoken, before cleaning (voice only). */
   raw?: string;
+  /** Background carried into a new thread, e.g. the brain dump a question came from. */
+  context?: string;
   durationS?: number;
   language?: string;
   fillersRemoved?: number;

@@ -90,3 +90,16 @@ test("what you say on the Brain dumps tab is a brain dump, even if the words loo
   await expect(page.getByText(/is coming soon/)).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Brain dumps/ }).or(page.getByText("Brain dumps").first())).toBeVisible();
 });
+
+test("'Brainstorm this' on a dump's open question starts a brainstorm, not 'coming soon'", async ({ page }) => {
+  test.setTimeout(90_000);
+  await openAsk(page);
+  await page.getByRole("tab", { name: "Brain dumps" }).click();
+  await say(page, DUMP);
+  await expect(page.getByText("Brainstorm this")).toBeVisible({ timeout: 30_000 });
+
+  await page.getByText("Brainstorm this").first().click();
+  await expect(page.getByRole("heading", { name: "What Goonj is using" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Is the goal more brand deals, or more saves and followers?")).toBeVisible();
+  await expect(page.getByText(/is coming soon/)).toHaveCount(0);
+});
