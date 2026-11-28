@@ -64,7 +64,11 @@ const schema = z.object({
     (value) => (typeof value === "string" && value.trim() !== "" ? value : undefined),
     z.enum(["auto", "sample", "live"]).default("auto"),
   ),
+  // Set by Vercel on every deployment.
+  VERCEL_ENV: optional,
   VERCEL_URL: optional,
+  VERCEL_BRANCH_URL: optional,
+  VERCEL_PROJECT_PRODUCTION_URL: optional,
 });
 
 function loadEnv() {
@@ -76,17 +80,35 @@ function loadEnv() {
   }
 
   const data = parsed.data;
-  if (!data.BETTER_AUTH_SECRET && data.NODE_ENV === "production" && data.VERCEL_URL) {
+  if (!data.BETTER_AUTH_SECRET && data.VERCEL_ENV) {
     console.warn("[env] BETTER_AUTH_SECRET is not set on Vercel; sessions use the dev secret.");
   }
 
   return {
     ...data,
     BETTER_AUTH_SECRET: data.BETTER_AUTH_SECRET ?? DEV_AUTH_SECRET,
-    BETTER_AUTH_URL:
-      data.BETTER_AUTH_URL ??
-      (data.VERCEL_URL ? `https://${data.VERCEL_URL}` : "http://localhost:3000"),
+    BETTER_AUTH_URL: data.BETTER_AUTH_URL ?? defaultAppUrl(data),
+    /** Every origin this deployment can be reached on (for auth's origin check). */
+    TRUSTED_ORIGINS: [
+      data.VERCEL_PROJECT_PRODUCTION_URL,
+      data.VERCEL_BRANCH_URL,
+      data.VERCEL_URL,
+    ]
+      .filter((host): host is string => Boolean(host))
+      .map((host) => `https://${host}`),
   };
+}
+
+/**
+ * The app's public URL when BETTER_AUTH_URL isn't set: the production domain
+ * on Vercel production, the deployment's own URL on previews, else localhost.
+ */
+function defaultAppUrl(data: z.infer<typeof schema>): string {
+  if (data.VERCEL_ENV === "production" && data.VERCEL_PROJECT_PRODUCTION_URL) {
+    return `https://${data.VERCEL_PROJECT_PRODUCTION_URL}`;
+  }
+  if (data.VERCEL_URL) return `https://${data.VERCEL_URL}`;
+  return "http://localhost:3000";
 }
 
 export const env = loadEnv();

@@ -13,6 +13,7 @@ export const auth = betterAuth({
   appName: "Goonj",
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
+  trustedOrigins: env.TRUSTED_ORIGINS,
   database: prismaAdapter(db, { provider: "postgresql" }),
 
   emailAndPassword: {
