@@ -1,0 +1,26 @@
+import { MobileHeader, MobileTabs } from "@/components/shell/mobile-nav";
+import { Sidebar } from "@/components/shell/sidebar";
+import type { ShellUser } from "@/components/shell/user-menu";
+import { modeOf } from "@/lib/capabilities";
+import { capabilities } from "@/server/capabilities";
+import { requireUser } from "@/server/session";
+
+/**
+ * Workspace shell: sidebar on desktop (>= 1024px), top bar and bottom tabs on
+ * phones. Every page inside needs a signed-in user.
+ */
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const user = await requireUser();
+  const shellUser: ShellUser = { name: user.name, email: user.email, isDemo: user.isDemo };
+
+  return (
+    <div className="min-h-dvh lg:flex lg:gap-4 lg:p-3">
+      <div className="hidden lg:block">
+        <Sidebar user={shellUser} mode={modeOf(capabilities)} />
+      </div>
+      <MobileHeader user={shellUser} />
+      <main className="min-w-0 flex-1 px-4 pb-24 pt-2 lg:px-2 lg:pb-8 lg:pt-1">{children}</main>
+      <MobileTabs />
+    </div>
+  );
+}
