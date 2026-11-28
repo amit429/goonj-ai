@@ -102,7 +102,7 @@ export default async function DiagnosticsPage({ searchParams }: PageProps<"/diag
                       <span className="min-w-0 truncate"><span className="font-mono text-[13px] text-ink">{r.name}</span> <span className="text-xs text-muted-foreground">{key}</span></span>
                       <span className="justify-self-end md:justify-self-start"><span className={cn("rounded-md px-2 py-0.5 text-xs font-semibold", PILL[r.outcome])}>{r.outcome === "error" ? `Failed${r.status ? ` ${r.status}` : ""}` : r.outcome === "cache" ? "Cache" : `OK${r.status ? ` ${r.status}` : ""}`}</span></span>
                       <span className="hidden text-right tabular-nums text-muted-foreground md:block">{r.ms ? `${r.ms >= 1000 ? (r.ms / 1000).toFixed(1) + "s" : r.ms + "ms"}` : "—"}</span>
-                      <span className="hidden truncate text-xs text-muted-foreground md:block">{r.reportId ? <Link href={`/link-lab/${r.reportId}`} className="font-medium text-violet hover:underline">report · {r.stage ?? "—"}</Link> : "—"}</span>
+                      <span className="hidden truncate text-xs text-muted-foreground md:block">{r.reportId ? <Link href={r.stage?.startsWith("research/") ? `/research/${r.reportId}` : `/link-lab/${r.reportId}`} className="font-medium text-violet hover:underline">{r.stage?.startsWith("research/") ? "research" : "report"} · {r.stage?.replace("research/", "") ?? "—"}</Link> : "—"}</span>
                     </summary>
                     <div className="space-y-2 bg-muted/40 px-4 py-3 text-sm">
                       {r.detail && <p><span className="font-semibold text-ink">{r.provider === "hikerapi" ? "HikerAPI said" : "Error"}:</span> <span className="break-words font-mono text-[13px] text-ink">{r.detail}</span></p>}
