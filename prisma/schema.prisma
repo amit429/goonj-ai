@@ -151,6 +151,8 @@ model Post {
   views        Int?
   likes        Int        @default(0)
   comments     Int        @default(0)
+  saves        Int?
+  shares       Int?
   source       DataSource
   // computed features
   lengthBucket String?    @map("length_bucket")

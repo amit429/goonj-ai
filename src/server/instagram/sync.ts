@@ -42,10 +42,28 @@ export async function upsertProfile(db: PrismaClient, provider: InstagramProvide
   });
 }
 
-/** Reels first (they have view counts), then any grid items not already seen. */
-function mergePosts(reels: IgPost[], grid: IgPost[]): IgPost[] {
+/**
+ * Reels first (they carry play counts); the grid adds carousels and photos,
+ * and fills in what the reel record lacks (saves, shares, thumbnails).
+ */
+export function mergePosts(reels: IgPost[], grid: IgPost[]): IgPost[] {
   const byCode = new Map<string, IgPost>();
-  for (const post of [...reels, ...grid]) if (!byCode.has(post.shortcode)) byCode.set(post.shortcode, post);
+  for (const post of reels) byCode.set(post.shortcode, post);
+  for (const post of grid) {
+    const existing = byCode.get(post.shortcode);
+    if (!existing) {
+      byCode.set(post.shortcode, post);
+      continue;
+    }
+    byCode.set(post.shortcode, {
+      ...existing,
+      views: existing.views ?? post.views,
+      saves: existing.saves ?? post.saves,
+      shares: existing.shares ?? post.shares,
+      thumbnailUrl: existing.thumbnailUrl ?? post.thumbnailUrl,
+      durationS: existing.durationS ?? post.durationS,
+    });
+  }
   return [...byCode.values()].sort((a, b) => b.takenAt.getTime() - a.takenAt.getTime());
 }
 
@@ -53,7 +71,7 @@ export async function syncAccount(
   db: PrismaClient,
   provider: InstagramProvider,
   profile: IgProfile,
-  { reels = 30, grid = 24 }: SyncOptions = {},
+  { reels = 30, grid = 18 }: SyncOptions = {},
 ) {
   const account = await upsertProfile(db, provider, profile);
 
@@ -80,6 +98,8 @@ export async function syncAccount(
         views: post.views,
         likes: post.likes,
         comments: post.comments,
+        saves: post.saves,
+        shares: post.shares,
         source: provider.source,
         ...features,
       };

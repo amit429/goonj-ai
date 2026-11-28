@@ -6,6 +6,7 @@
  * - server only; the key never reaches the browser
  * - cache first (profiles 24 h, reels 6 h); serve stale cache when the API fails
  * - 8 s timeout; on 429 wait and retry up to 3 times; on 402 stop and say so
+ * - requests are spaced to the plan's rate (1/s on trial, read from /sys/balance)
  * - responses are parsed defensively: unknown fields fail soft
  */
 import type { IgAccountHit, IgPost, IgProfile, MediaKind } from "@/lib/instagram/types";
@@ -33,6 +34,16 @@ const num = (v: unknown): number | null => {
 };
 const obj = (v: unknown): Json | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Json) : null);
 
+/**
+ * Reads a field that Instagram's web (GraphQL) responses sometimes prefix,
+ * e.g. `taken_at` arrives as `1ltaken_at` and `video_duration` as `1fvideo_duration`.
+ */
+function field(o: Json, name: string): unknown {
+  if (name in o) return o[name];
+  const prefixed = Object.keys(o).find((k) => k.endsWith(name) && /^\d[a-z]{1,2}$/.test(k.slice(0, -name.length)));
+  return prefixed ? o[prefixed] : undefined;
+}
+
 /** Walks any JSON and collects the objects that look like `match`. */
 function collect(node: unknown, match: (o: Json) => boolean, out: Json[] = [], depth = 0): Json[] {
   if (depth > 8 || node == null || typeof node !== "object") return out;
@@ -49,7 +60,8 @@ function collect(node: unknown, match: (o: Json) => boolean, out: Json[] = [], d
   return out;
 }
 
-const looksLikeMedia = (o: Json) => typeof o.code === "string" && ("taken_at" in o || "taken_at_ts" in o) && "media_type" in o;
+const looksLikeMedia = (o: Json) =>
+  typeof o.code === "string" && "media_type" in o && (field(o, "taken_at") !== undefined || "taken_at_ts" in o);
 const looksLikeUser = (o: Json) => typeof o.username === "string" && ("pk" in o || "id" in o || "pk_id" in o);
 
 // ─── Mapping into Goonj types ───────────────────────────────────────────────
@@ -84,9 +96,10 @@ function mediaKind(m: Json): MediaKind {
 }
 
 function takenAtOf(m: Json): Date {
-  const ts = num(m.taken_at_ts) ?? num(m.taken_at);
+  const raw = field(m, "taken_at");
+  const ts = num(m.taken_at_ts) ?? num(raw);
   if (ts != null) return new Date(ts < 1e12 ? ts * 1000 : ts);
-  const iso = str(m.taken_at);
+  const iso = str(raw);
   return iso ? new Date(iso) : new Date(0);
 }
 
@@ -118,34 +131,42 @@ export function mapMedia(m: Json): IgPost {
   const type = mediaKind(m);
   const shortcode = String(m.code);
   const caption = str(m.caption_text) ?? str(obj(m.caption)?.text) ?? "";
-  const views = type === "reel" ? (num(m.play_count) ?? num(m.view_count) ?? num(m.ig_play_count)) : null;
+  const views =
+    type === "reel" ? (num(m.play_count) ?? num(m.ig_play_count) ?? num(m.view_count)) : null;
   return {
     igMediaId: String(m.pk ?? m.id ?? shortcode),
     shortcode,
     type,
     takenAt: takenAtOf(m),
     caption,
-    durationS: num(m.video_duration),
+    durationS: num(field(m, "video_duration")),
     ...audioOf(m),
     thumbnailUrl: thumbnailOf(m),
     permalink: `https://www.instagram.com/${type === "reel" ? "reel" : "p"}/${shortcode}/`,
     views,
     likes: num(m.like_count) ?? 0,
     comments: num(m.comment_count) ?? 0,
+    saves: num(m.save_count),
+    shares: num(m.reshare_count),
   };
 }
 
-function mapHit(u: Json): IgAccountHit {
+export function mapHit(u: Json): IgAccountHit {
+  const fullName = str(u.full_name);
+  const context = str(u.category_name) ?? str(u.social_context);
   return {
-    igUserId: str(String(u.pk ?? u.pk_id ?? u.id ?? "")) ,
+    igUserId: str(String(u.pk ?? u.pk_id ?? u.id ?? "")),
     username: String(u.username).toLowerCase(),
-    fullName: str(u.full_name),
+    fullName,
     followers: num(u.follower_count),
     profilePicUrl: str(u.profile_pic_url),
     isVerified: u.is_verified === true,
-    label: str(u.category_name) ?? str(u.social_context) ?? null,
+    // Suggestions often repeat the name as "context"; only keep a real label.
+    label: context && context !== fullName ? context : null,
   };
 }
+
+const isPublic = (u: Json) => u.is_private !== true;
 
 const newestFirst = (a: IgPost, b: IgPost) => b.takenAt.getTime() - a.takenAt.getTime();
 
@@ -153,11 +174,44 @@ const newestFirst = (a: IgPost, b: IgPost) => b.takenAt.getTime() - a.takenAt.ge
 
 export class HikerProvider implements InstagramProvider {
   readonly source = "hiker" as const;
+  /** Gap between requests, from the plan's rate; trial is 1 request/second. */
+  private intervalMs = 1100;
+  private rateKnown = false;
+  private queue: Promise<void> = Promise.resolve();
+  private lastRequestAt = 0;
 
   constructor(
     private readonly apiKey: string,
     private readonly cache: CacheStore,
   ) {}
+
+  /** Learns the plan's rate once from /sys/balance (free, not billed). */
+  private async learnRate() {
+    if (this.rateKnown) return;
+    this.rateKnown = true;
+    try {
+      const res = await fetch(`${BASE_URL}/sys/balance`, {
+        headers: { "x-access-key": this.apiKey },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      const rate = num(obj(await res.json())?.rate);
+      if (rate && rate > 0) this.intervalMs = Math.ceil(1000 / rate) + 100;
+    } catch {
+      // Keep the conservative trial spacing.
+    }
+  }
+
+  /** Runs `task` after the previous request, spaced by the plan's rate. */
+  private throttle<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(async () => {
+      await this.learnRate();
+      const wait = this.lastRequestAt + this.intervalMs - Date.now();
+      if (wait > 0) await sleep(wait);
+      this.lastRequestAt = Date.now();
+    });
+    this.queue = run.catch(() => {});
+    return run.then(task);
+  }
 
   /** GET with cache, timeout, retries and error mapping. */
   private async get<T>(path: string, params: Params, ttlS: number): Promise<T> {
@@ -166,7 +220,7 @@ export class HikerProvider implements InstagramProvider {
     if (cached?.fresh) return cached.payload;
 
     try {
-      const payload = await this.fetchWithRetry<T>(path, params);
+      const payload = await this.throttle(() => this.fetchWithRetry<T>(path, params));
       await this.cache.set(key, "hiker", payload, ttlS).catch(() => {});
       return payload;
     } catch (error) {
@@ -196,6 +250,7 @@ export class HikerProvider implements InstagramProvider {
 
     if (response.status === 429 && attempt < 3) {
       await sleep(2000);
+      this.lastRequestAt = Date.now();
       return this.fetchWithRetry(path, params, attempt + 1);
     }
     if (!response.ok) {
@@ -269,12 +324,12 @@ export class HikerProvider implements InstagramProvider {
 
   async suggestedAccounts(igUserId: string, { limit }: { limit: number }): Promise<IgAccountHit[]> {
     const body = await this.get<unknown>("/v2/user/suggested/profiles", { user_id: igUserId }, TTL.suggestions);
-    return collect(body, looksLikeUser).map(mapHit).slice(0, limit);
+    return collect(body, looksLikeUser).filter(isPublic).map(mapHit).slice(0, limit);
   }
 
   async searchAccounts(query: string, { limit }: { limit: number }): Promise<IgAccountHit[]> {
     const body = await this.get<unknown>("/v2/fbsearch/accounts", { query }, TTL.search);
-    return collect(body, looksLikeUser).map(mapHit).slice(0, limit);
+    return collect(body, looksLikeUser).filter(isPublic).map(mapHit).slice(0, limit);
   }
 }
 

@@ -37,6 +37,9 @@ export type IgPost = {
   views: number | null;
   likes: number;
   comments: number;
+  /** Public save and share counts, when Instagram exposes them. */
+  saves: number | null;
+  shares: number | null;
 };
 
 /** A lightweight account result: search hits and "similar creators". */

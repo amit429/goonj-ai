@@ -1,8 +1,10 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { handleError, parseHandle } from "@/lib/instagram/handle";
 import { baselineViews, featuresOf, hookTypeOf, istParts, lengthBucketOf } from "@/lib/insights/features";
 import { samplePosts, sampleProfile, sampleSuggestions } from "@/server/instagram/sample-data";
-import { mapMedia, mapProfile } from "@/server/instagram/hiker";
+import { mapHit, mapMedia, mapProfile } from "@/server/instagram/hiker";
+import { mergePosts } from "@/server/instagram/sync";
 
 describe("parseHandle", () => {
   it.each([
@@ -127,5 +129,51 @@ describe("HikerAPI mapping", () => {
 
     const carousel = mapMedia({ pk: "1", code: "Cab", taken_at: 1795000000, media_type: 8, like_count: 10, caption_text: "" });
     expect(carousel).toMatchObject({ type: "carousel", views: null, permalink: "https://www.instagram.com/p/Cab/" });
+  });
+});
+
+describe("HikerAPI mapping on recorded responses", () => {
+  // Real responses recorded from api.hikerapi.com (trimmed), so parsing is
+  // checked on every run without spending API credits.
+  const fixture = (name: string) => JSON.parse(readFileSync(`tests/fixtures/hiker/${name}`, "utf8"));
+
+  it("maps a real profile", () => {
+    expect(mapProfile(fixture("user-by-username.json"))).toMatchObject({
+      username: "natgeotravel",
+      isPrivate: false,
+      isVerified: true,
+    });
+  });
+
+  it("maps real reels with views, duration and audio", () => {
+    const reels = fixture("user-clips-chunk.json")[0].map(mapMedia);
+    expect(reels.length).toBeGreaterThan(0);
+    for (const reel of reels) {
+      expect(reel.type).toBe("reel");
+      expect(reel.views).toBeGreaterThan(0);
+      expect(reel.durationS).toBeGreaterThan(0);
+      expect(reel.takenAt.getFullYear()).toBeGreaterThan(2020);
+    }
+  });
+
+  it("maps the web-format grid, including prefixed fields and saves", () => {
+    const grid = fixture("g2-user-medias.json").response.items.map(mapMedia);
+    expect(grid.every((p: { takenAt: Date }) => p.takenAt.getFullYear() > 2020)).toBe(true);
+    expect(new Set(grid.map((p: { type: string }) => p.type))).toEqual(new Set(["carousel", "photo", "reel"]));
+    expect(grid.some((p: { saves: number | null }) => p.saves != null)).toBe(true);
+  });
+
+  it("merges reel and grid records of the same post", () => {
+    const reels = fixture("user-clips-chunk.json")[0].map(mapMedia);
+    const grid = fixture("g2-user-medias.json").response.items.map(mapMedia);
+    const merged = mergePosts(reels, grid);
+    expect(new Set(merged.map((p) => p.shortcode)).size).toBe(merged.length);
+    expect(merged.some((p) => p.type === "reel" && p.views != null && p.saves != null)).toBe(true);
+  });
+
+  it("maps suggested creators without repeating the name as a label", () => {
+    const hits = fixture("suggested-profiles.json").users.map(mapHit);
+    expect(hits[0].username).toMatch(/^[a-z0-9._]+$/);
+    expect(hits.every((h: { label: string | null; fullName: string | null }) => h.label !== h.fullName || h.label === null)).toBe(true);
   });
 });

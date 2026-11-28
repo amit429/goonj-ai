@@ -420,6 +420,8 @@ export function samplePosts(username: string, now = new Date()): IgPost[] {
         views,
         likes,
         comments: Math.round(likes * (0.03 + rand() * 0.05)),
+        saves: views != null ? Math.round(views * (0.03 + rand() * 0.05)) : Math.round(likes * 0.2),
+        shares: views != null ? Math.round(views * (0.005 + rand() * 0.01)) : null,
       };
     })
     .sort((a, b) => b.takenAt.getTime() - a.takenAt.getTime());
