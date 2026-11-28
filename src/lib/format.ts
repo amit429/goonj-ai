@@ -32,3 +32,16 @@ export function longDayLabel(date: Date): string {
     timeZone: IST,
   }).format(date);
 }
+
+/** 48210 → "48.2K", 1240000 → "1.24M" (Indian creators read K/M, not lakh, in-app). */
+export function formatCompact(value: number | null | undefined): string {
+  if (value == null) return "—";
+  const abs = Math.abs(value);
+  if (abs >= 1e6) return `${(value / 1e6).toFixed(abs >= 1e7 ? 1 : 2).replace(/\.?0+$/, "")}M`;
+  if (abs >= 1e3) return `${(value / 1e3).toFixed(abs >= 1e5 ? 0 : 1).replace(/\.0$/, "")}K`;
+  return String(value);
+}
+
+export function formatRatio(ratio: number): string {
+  return `${ratio.toFixed(1)}×`;
+}

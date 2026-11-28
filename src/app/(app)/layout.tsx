@@ -3,7 +3,9 @@ import { Sidebar } from "@/components/shell/sidebar";
 import type { ShellUser } from "@/components/shell/user-menu";
 import { modeOf } from "@/lib/capabilities";
 import { capabilities } from "@/server/capabilities";
+import { isOnboarded } from "@/server/onboarding/service";
 import { requireUser } from "@/server/session";
+import { redirect } from "next/navigation";
 
 /**
  * Workspace shell: sidebar on desktop (>= 1024px), top bar and bottom tabs on
@@ -11,6 +13,9 @@ import { requireUser } from "@/server/session";
  */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  // Checked against the database, not the cached session, so finishing
+  // onboarding takes effect immediately.
+  if (!(await isOnboarded(user.id))) redirect("/onboarding");
   const shellUser: ShellUser = { name: user.name, email: user.email, isDemo: user.isDemo };
 
   return (
