@@ -70,7 +70,10 @@ type AccountSpec = {
 
 const KABIR_POSTS: CuratedPost[] = [
   { daysAgo: 1, at: "15:00", type: "reel", durationS: 34, audio: "licensed", m: 0.37, caption: "Is Lonavala overrated? 🤔\nHonest take after 4 trips, wait for the end" },
+  { daysAgo: 2, at: "20:30", type: "reel", durationS: 31, audio: "licensed", m: 1.25, caption: "POV: you booked the cheapest bus to Goa 😭\n#goa #budgettravel" },
+  { daysAgo: 3, at: "19:45", type: "reel", durationS: 44, audio: "original", m: 0.8, caption: "Packing a 7 kg backpack for 10 days\nEverything I carry, and why" },
   { daysAgo: 4, at: "20:30", type: "reel", durationS: 41, audio: "original", m: 2.29, caption: "₹5K Gokarna, all in 🏝️\nBus, hostel, food — full breakdown on screen\n#gokarna #budgettravelindia #travelonabudget" },
+  { daysAgo: 5, at: "21:15", type: "reel", durationS: 36, audio: "original", m: 1.15, caption: "3 apps I use to book cheap trains 📱\n#indianrailways #travelhacks" },
   { daysAgo: 6, at: "11:00", type: "carousel", caption: "Gokarna on a budget: every rupee, swipe → 📸\nSave this for your next trip\n#gokarna #budgettravel" },
   { daysAgo: 7, at: "21:05", type: "reel", durationS: 38, audio: "licensed", m: 2.68, caption: "Hostel food ranked, worst to best 🍛\nPart 2 because you asked\n#hosteldiaries #hostelfood #indiatravel" },
   { daysAgo: 9, at: "18:10", type: "reel", durationS: 52, audio: "original", m: 0.62, caption: "Packing for 7 days in one backpack\nHow to pack light for a budget trip 🎒" },
@@ -104,10 +107,7 @@ const KABIR_POSTS: CuratedPost[] = [
   { daysAgo: 58, at: "20:20", type: "reel", durationS: 28, audio: "original", m: 1.9, caption: "Expectation vs my ₹2K Lonavala trip 😂\n#expectationvsreality" },
   { daysAgo: 62, at: "15:45", type: "reel", durationS: 54, audio: "licensed", m: 0.6, caption: "Kya Goa sach mein mehenga hai? 🤔" },
   { daysAgo: 63, at: "11:00", type: "carousel", caption: "₹10K Kerala itinerary, day by day 🌴\nSave for later" },
-  { daysAgo: 66, at: "20:30", type: "reel", durationS: 35, audio: "original", m: 1.35, caption: "7 things I never pack anymore 🧳" },
-  { daysAgo: 72, at: "12:40", type: "reel", durationS: 80, audio: "original", m: 0.45, caption: "Rainy day in Pune, cafe hopping vlog ☕" },
   { daysAgo: 77, at: "12:00", type: "carousel", caption: "Best street food in Pune, mapped 🗺️" },
-  { daysAgo: 80, at: "20:05", type: "reel", durationS: 41, audio: "original", m: 1.7, caption: "I tried living on ₹500 a day in Pondy 🌊\n#pondicherry #budgettravel" },
   { daysAgo: 85, at: "09:00", type: "photo", caption: "Back in Pune 🏠" },
 ];
 
@@ -458,6 +458,25 @@ export function sampleSearch(query: string): IgAccountHit[] {
     isVerified: false,
     label: s.niche,
   }));
+}
+
+/**
+ * Daily follower counts for the 14 days before today, growing towards the
+ * current count, so week-on-week changes have something to compare.
+ */
+export function sampleFollowerHistory(username: string, now = new Date()): { date: Date; followers: number }[] {
+  const spec = SPEC_BY_USERNAME.get(username);
+  if (!spec) return [];
+  const rand = prng(hashString(`${username}:followers`));
+  const dailyGain = spec.followers * 0.0021;
+  const today = new Date(now.toISOString().slice(0, 10));
+  const history: { date: Date; followers: number }[] = [];
+  let followers = spec.followers;
+  for (let d = 1; d <= 14; d++) {
+    followers -= Math.round(dailyGain * (0.5 + rand()));
+    history.push({ date: new Date(today.getTime() - d * 86400_000), followers });
+  }
+  return history;
 }
 
 export function sampleUsernameForId(igUserId: string): string | null {

@@ -9,6 +9,7 @@ import { ProviderError } from "@/lib/instagram/types";
 import {
   sampleProfile,
   samplePosts,
+  sampleFollowerHistory,
   sampleSearch,
   sampleSuggestions,
   sampleUsernameForId,
@@ -25,6 +26,8 @@ export interface InstagramProvider {
   /** Creators similar to this account. */
   suggestedAccounts(igUserId: string, opts: { limit: number }): Promise<IgAccountHit[]>;
   searchAccounts(query: string, opts: { limit: number }): Promise<IgAccountHit[]>;
+  /** Past daily follower counts, when the source has them (sample data does). */
+  followerHistory?(username: string): Promise<{ date: Date; followers: number }[]>;
 }
 
 /** Bundled sample creators. Always available; the only provider with no keys. */
@@ -55,5 +58,9 @@ export class SampleProvider implements InstagramProvider {
 
   async searchAccounts(query: string, { limit }: { limit: number }): Promise<IgAccountHit[]> {
     return sampleSearch(query).slice(0, limit);
+  }
+
+  async followerHistory(username: string) {
+    return sampleFollowerHistory(username, this.now());
   }
 }

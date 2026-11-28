@@ -112,11 +112,17 @@ export async function syncAccount(
   );
 
   const today = new Date(new Date().toISOString().slice(0, 10));
-  await db.followerSnapshot.upsert({
-    where: { accountId_capturedOn: { accountId: account.id, capturedOn: today } },
-    create: { accountId: account.id, capturedOn: today, followers: profile.followers },
-    update: { followers: profile.followers },
-  });
+  const history = (await provider.followerHistory?.(profile.username)) ?? [];
+  const snapshots = [{ date: today, followers: profile.followers }, ...history];
+  await db.$transaction(
+    snapshots.map(({ date, followers }) =>
+      db.followerSnapshot.upsert({
+        where: { accountId_capturedOn: { accountId: account.id, capturedOn: date } },
+        create: { accountId: account.id, capturedOn: date, followers },
+        update: { followers },
+      }),
+    ),
+  );
 
   return db.instagramAccount.update({
     where: { id: account.id },
