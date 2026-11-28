@@ -461,7 +461,7 @@ export function sampleSearch(query: string): IgAccountHit[] {
 }
 
 /**
- * Daily follower counts for the 14 days before today, growing towards the
+ * Daily follower counts for the 60 days before today, growing towards the
  * current count, so week-on-week changes have something to compare.
  */
 export function sampleFollowerHistory(username: string, now = new Date()): { date: Date; followers: number }[] {
@@ -472,7 +472,7 @@ export function sampleFollowerHistory(username: string, now = new Date()): { dat
   const today = new Date(now.toISOString().slice(0, 10));
   const history: { date: Date; followers: number }[] = [];
   let followers = spec.followers;
-  for (let d = 1; d <= 14; d++) {
+  for (let d = 1; d <= 60; d++) {
     followers -= Math.round(dailyGain * (0.5 + rand()));
     history.push({ date: new Date(today.getTime() - d * 86400_000), followers });
   }

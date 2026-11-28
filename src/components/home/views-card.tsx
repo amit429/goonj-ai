@@ -12,8 +12,8 @@ const TABS: { range: Range; label: string }[] = [
 ];
 
 /** "Reel views by day": views of the reels posted each day; the best bar highlighted. */
-export function ViewsCard({ series }: { series: Record<Range, ViewsSeries> }) {
-  const [range, setRange] = useState<Range>(7);
+export function ViewsCard({ series, initialRange }: { series: Record<Range, ViewsSeries>; initialRange: Range }) {
+  const [range, setRange] = useState<Range>(initialRange);
   const { bars, takeaway } = series[range];
   const max = Math.max(...bars.map((b) => b.views), 0);
   const best = bars.findIndex((b) => b.views === max && max > 0);
@@ -57,7 +57,12 @@ export function ViewsCard({ series }: { series: Record<Range, ViewsSeries> }) {
                 className={cn("w-full rounded-lg", i === best ? "bg-violet" : "bg-violet-soft", dense && "rounded-sm")}
                 style={{ height: `${bar.views > 0 ? Math.max(6, (bar.views / max) * 78) : 2}%` }}
               />
-              {(!dense || i % 5 === 0) && (
+              {dense ? (
+                // Dense charts: label one bar a week and let the label spill past its thin column.
+                <span className="h-4 whitespace-nowrap text-[11px] text-muted-foreground">
+                  {i % 7 === 0 ? bar.label : ""}
+                </span>
+              ) : (
                 <span className="truncate text-[11px] text-muted-foreground">{bar.label}</span>
               )}
             </div>

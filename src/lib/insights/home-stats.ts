@@ -28,6 +28,8 @@ export type Snapshot = { capturedOn: Date; followers: number };
 
 export const RANGES = [7, 30, 90] as const;
 export type Range = (typeof RANGES)[number];
+/** Home opens on the last 30 days. */
+export const DEFAULT_RANGE: Range = 30;
 
 const DAY = 86400_000;
 const IST_OFFSET = 5.5 * 3600_000;
@@ -204,9 +206,10 @@ export function forYou(
   competitors: { username: string; posts: HomePost[] }[],
   bestWindow: { label: string; lift: number } | null,
   now: Date,
+  days: number = DEFAULT_RANGE,
 ): FeedItem[] {
   const items: FeedItem[] = [];
-  const recent = reels(inWindow(own, now.getTime() - 14 * DAY, now.getTime() + DAY));
+  const recent = reels(inWindow(own, now.getTime() - days * DAY, now.getTime() + DAY));
 
   const breakout = [...recent].filter((p) => (p.ratio ?? 0) >= 2).sort((a, b) => (b.ratio ?? 0) - (a.ratio ?? 0))[0];
   if (breakout) {
@@ -230,7 +233,7 @@ export function forYou(
 
   const rival = competitors
     .flatMap((c) =>
-      reels(inWindow(c.posts, now.getTime() - 7 * DAY, now.getTime() + DAY)).map((p) => ({ username: c.username, p })),
+      reels(inWindow(c.posts, now.getTime() - days * DAY, now.getTime() + DAY)).map((p) => ({ username: c.username, p })),
     )
     .filter(({ p }) => (p.ratio ?? 0) >= 2)
     .sort((a, b) => (b.p.ratio ?? 0) - (a.p.ratio ?? 0))[0];
@@ -238,7 +241,7 @@ export function forYou(
     items.push({
       kind: "competitor",
       title: `@${rival.username}'s "${postTitle(rival.p)}" is at ${rival.p.ratio?.toFixed(1)}× their usual views`,
-      meta: "Competitors · this week",
+      meta: `Competitors · last ${days} days`,
       permalink: rival.p.permalink,
     });
   }
@@ -247,7 +250,7 @@ export function forYou(
     items.push({
       kind: "best-time",
       title: `Your best window is ${bestWindow.label}: ${bestWindow.lift.toFixed(1)}× your usual views`,
-      meta: "Best time to post · last 90 days",
+      meta: `Best time to post · last ${days} days`,
     });
   }
   return items;

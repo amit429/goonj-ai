@@ -1,6 +1,7 @@
 import "server-only";
 import { bestWindow } from "@/lib/insights/profile-stats";
 import {
+  DEFAULT_RANGE,
   forYou,
   kpis,
   postingHeatmap,
@@ -30,7 +31,7 @@ const POST_FIELDS = {
 
 export function parseRange(value: unknown): Range {
   const n = Number(value);
-  return (RANGES as readonly number[]).includes(n) ? (n as Range) : 7;
+  return (RANGES as readonly number[]).includes(n) ? (n as Range) : DEFAULT_RANGE;
 }
 
 /** Everything the Home dashboard shows, for the signed-in user's own page. */
@@ -62,15 +63,18 @@ export async function getHomeData(userId: string, range: Range) {
         account: {
           select: {
             username: true,
-            posts: { where: { takenAt: { gte: new Date(now.getTime() - 14 * 86400_000) } }, select: POST_FIELDS },
+            posts: { where: { takenAt: { gte: new Date(now.getTime() - 90 * 86400_000) } }, select: POST_FIELDS },
           },
         },
       },
     }),
   ]);
 
-  const window = bestWindow(posts) ?? null;
   const ownPosts: HomePost[] = posts;
+  // Timing patterns need a few weeks of posts: use the chosen period, at least 30 days.
+  const patternDays = Math.max(range, DEFAULT_RANGE);
+  const patternPosts = ownPosts.filter((p) => p.takenAt.getTime() >= now.getTime() - patternDays * 86400_000);
+  const window = bestWindow(patternPosts) ?? null;
 
   return {
     account: {
@@ -86,13 +90,15 @@ export async function getHomeData(userId: string, range: Range) {
       30: viewsByDay(ownPosts, 30, now),
       90: viewsByDay(ownPosts, 90, now),
     },
-    heatmap: postingHeatmap(ownPosts),
+    heatmap: postingHeatmap(patternPosts),
+    patternDays,
     bestWindow: window,
     feed: forYou(
       ownPosts,
       tracked.map((t) => ({ username: t.account.username, posts: t.account.posts })),
       window,
       now,
+      range,
     ),
     trackedCount: tracked.length,
   };

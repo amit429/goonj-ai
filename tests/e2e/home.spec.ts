@@ -11,13 +11,16 @@ test.describe("home dashboard", () => {
     test.skip(isMobile, "desktop layout");
     await openDemo(page);
 
-    await expect(page.getByRole("heading", { name: /Here.s what moved this week/ })).toBeVisible();
+    // Home opens on the last 30 days.
+    await expect(page.getByRole("heading", { name: /Here.s what moved in the last 30 days/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Last 30 days/ })).toBeVisible();
     for (const label of ["Followers", "Avg reel views", "Engagement rate", "Saves"]) {
       await expect(page.getByRole("heading", { name: label, exact: true })).toBeVisible();
     }
     await expect(page.getByText("48,210")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Reel views by day" })).toBeVisible();
-    await expect(page.getByText(/drove \d+% of the week/)).toBeVisible();
+    await expect(page.getByText(/drove \d+% of the month/)).toBeVisible();
+    await expect(page.getByText("IST · last 30 days")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Best time to post" })).toBeVisible();
     await expect(page.getByText("Peak window")).toBeVisible();
     await expect(page.getByText("No trackers yet")).toBeVisible();
@@ -27,10 +30,11 @@ test.describe("home dashboard", () => {
     // Chart period tabs and the stat-card range.
     await page.getByRole("tab", { name: "90D" }).click();
     await expect(page.getByRole("heading", { name: "Reel views by week" })).toBeVisible();
-    await page.getByRole("button", { name: /Last 7 days/ }).click();
-    await page.getByRole("menuitemradio", { name: "Last 30 days" }).click();
-    await expect(page).toHaveURL(/range=30/);
-    await expect(page.getByRole("heading", { name: /Here.s what moved this 30 days/ })).toBeVisible();
+    await page.getByRole("button", { name: /Last 30 days/ }).click();
+    await page.getByRole("menuitemradio", { name: "Last 7 days" }).click();
+    await expect(page).toHaveURL(/range=7/);
+    await expect(page.getByRole("heading", { name: /Here.s what moved this week/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Reel views by day" })).toBeVisible();
   });
 
   test("export downloads a CSV of the period's posts", async ({ page, isMobile }) => {
@@ -47,7 +51,7 @@ test.describe("home dashboard", () => {
   test("phone shows the week card and the For you feed", async ({ page, isMobile }) => {
     test.skip(!isMobile, "phone layout");
     await openDemo(page);
-    await expect(page.getByText("Last 7 days").filter({ visible: true })).toBeVisible();
+    await expect(page.getByText("Last 30 days", { exact: true }).filter({ visible: true })).toBeVisible();
     await expect(page.getByText(/followers/).first()).toBeVisible();
     await expect(page.getByRole("heading", { name: "For you" })).toBeVisible();
     await expect(page.getByText("Needs a look")).toBeVisible();

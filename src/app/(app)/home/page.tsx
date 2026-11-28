@@ -40,6 +40,7 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
   const { kpis } = data;
   const engagement = kpis.engagement.value;
   const period = range === 7 ? "last week" : `previous ${range} days`;
+  const headline = range === 7 ? "this week" : `in the last ${range} days`;
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-4 py-1">
@@ -53,7 +54,7 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
           </div>
         </div>
         <KeyStatusBanner capabilities={capabilities} />
-        <WeekCard kpis={kpis} week={data.views[7]} />
+        <WeekCard kpis={kpis} week={data.views[range]} days={range} />
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" aria-label="Quick actions">
           {QUICK_ACTIONS.map((label) => (
             <span
@@ -76,7 +77,7 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
               {longDayLabel(now)} · {greetingFor(now)}, {firstName}
             </p>
             <h1 className="mt-1 text-[40px] font-bold leading-tight tracking-tight text-ink">
-              Here&rsquo;s what moved this {range === 7 ? "week" : `${range} days`}.
+              Here&rsquo;s what moved {headline}.
             </h1>
           </div>
           <div className="flex items-center gap-2">
@@ -136,10 +137,10 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
 
         <section className="grid grid-cols-12 gap-4">
           <div className="col-span-5 grid">
-            <ViewsCard series={data.views} />
+            <ViewsCard key={range} series={data.views} initialRange={range} />
           </div>
           <div className="col-span-4 grid">
-            <BestTimeCard heatmap={data.heatmap} bestWindow={data.bestWindow} />
+            <BestTimeCard heatmap={data.heatmap} bestWindow={data.bestWindow} days={data.patternDays} />
           </div>
           <div className="col-span-3 grid">
             <TrackersCard />

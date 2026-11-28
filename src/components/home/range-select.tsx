@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
+import { DEFAULT_RANGE } from "@/lib/insights/home-stats";
 
 const OPTIONS = [7, 30, 90] as const;
 
@@ -27,7 +28,7 @@ export function RangeSelect({ value }: { value: number }) {
       <DropdownMenuContent align="end">
         <DropdownMenuRadioGroup
           value={String(value)}
-          onValueChange={(v) => router.push(v === "7" ? pathname : `${pathname}?range=${v}`)}
+          onValueChange={(v) => router.push(v === String(DEFAULT_RANGE) ? pathname : `${pathname}?range=${v}`)}
         >
           {OPTIONS.map((days) => (
             <DropdownMenuRadioItem key={days} value={String(days)}>

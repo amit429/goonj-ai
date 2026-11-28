@@ -13,15 +13,17 @@ function cellStyle(cell: HeatCell): React.CSSProperties {
 export function BestTimeCard({
   heatmap,
   bestWindow,
+  days,
 }: {
   heatmap: HeatCell[][];
   bestWindow: { label: string; lift: number; posts: number } | null;
+  days: number;
 }) {
   return (
     <article className="surface flex flex-col p-5">
       <div className="flex items-center justify-between">
         <h3 className="font-semibold text-ink">Best time to post</h3>
-        <span className="text-xs text-muted-foreground">IST · last 90 days</span>
+        <span className="text-xs text-muted-foreground">IST · last {days} days</span>
       </div>
 
       <div className="mt-4 grid grid-cols-[2.25rem_repeat(6,minmax(0,1fr))] gap-1.5 text-[11px] text-muted-foreground">
