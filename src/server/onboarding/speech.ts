@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { parseHandle, normaliseSpokenHandle } from "@/lib/instagram/handle";
 import { firstKeywordIndex, GOAL_OPTIONS, NICHES, NICHE_IDS, NICHE_ROLES } from "@/lib/onboarding/catalogue";
-import { goalsSchema, type Goals, type NicheChoice } from "@/lib/onboarding/schemas";
+import { cleanPillarList, goalsSchema, type Goals, type NicheChoice } from "@/lib/onboarding/schemas";
 import { aiAvailable, generateJson } from "../ai/gemini";
 
 /**
@@ -50,18 +50,22 @@ const nicheSpeechSchema = z.object({
   niches: z
     .array(z.object({ id: z.enum(NICHE_IDS), role: z.enum(NICHE_ROLES) }))
     .describe("main = what they mostly make, side = some, try = want to start"),
-  pillars: z.array(z.string()).describe("Specific content series they mention, if any"),
+  pillars: z
+    .array(z.string())
+    .max(5)
+    .describe("Short names (2–6 words, under 60 characters) for specific content series they mention, e.g. 'Hostel food rankings'. Not sentences."),
 });
 
 export async function nichesFromSpeech(text: string): Promise<{ niches: NicheChoice[]; pillars: string[] }> {
   if (aiAvailable()) {
     try {
-      return await generateJson({
+      const result = await generateJson({
         tier: "fast",
         schema: nicheSpeechSchema,
         system: `${SYSTEM}\nNiche catalogue: ${NICHES.map((n) => `${n.id} (${n.label})`).join(", ")}.`,
         prompt: `Speech: "${text}"`,
       });
+      return { niches: result.niches, pillars: cleanPillarList(result.pillars) };
     } catch (error) {
       console.error("[onboarding] niche extraction failed", error);
     }

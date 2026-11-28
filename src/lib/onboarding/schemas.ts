@@ -7,8 +7,43 @@ export const nicheChoiceSchema = z.object({ id: z.enum(NICHE_IDS), role: z.enum(
 export const nicheChoicesSchema = z.array(nicheChoiceSchema).max(8);
 export type NicheChoice = z.infer<typeof nicheChoiceSchema>;
 
-export const pillarSchema = z.object({ label: z.string().trim().min(2).max(80), selected: z.boolean() });
-export const pillarsSchema = z.array(pillarSchema).max(12);
+export const PILLAR_MAX_CHARS = 60;
+export const PILLARS_MAX = 12;
+
+/**
+ * Tidies a content pillar from any source (speech, the profile read, typing):
+ * single spaces, no trailing punctuation, and at most PILLAR_MAX_CHARS,
+ * cut at a word boundary rather than rejected.
+ */
+export function cleanPillar(text: string): string {
+  const tidy = text.replace(/\s+/g, " ").trim().replace(/[.,;:!?\-–—]+$/, "").trim();
+  if (tidy.length <= PILLAR_MAX_CHARS) return tidy;
+  const cut = tidy.slice(0, PILLAR_MAX_CHARS + 1);
+  const atWord = cut.slice(0, cut.lastIndexOf(" "));
+  return (atWord.length >= 20 ? atWord : cut.slice(0, PILLAR_MAX_CHARS)).trim();
+}
+
+/** Cleans, de-duplicates (case-insensitively) and caps a list of pillar names. */
+export function cleanPillarList(labels: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const label of labels.map(cleanPillar)) {
+    const key = label.toLowerCase();
+    if (label.length < 2 || seen.has(key)) continue;
+    seen.add(key);
+    out.push(label);
+  }
+  return out.slice(0, PILLARS_MAX);
+}
+
+export const pillarSchema = z.object({
+  label: z
+    .string()
+    .transform(cleanPillar)
+    .pipe(z.string().min(2, "Content pillars need at least 2 characters.")),
+  selected: z.boolean(),
+});
+export const pillarsSchema = z.array(pillarSchema).max(PILLARS_MAX, `Keep it to ${PILLARS_MAX} content pillars or fewer.`);
 export type Pillar = z.infer<typeof pillarSchema>;
 
 const oneOf = <T extends readonly [string, ...string[]]>(values: T) => z.enum(values);

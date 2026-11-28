@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { Check, Loader2, Plus, Search } from "lucide-react";
+import { Check, Loader2, Plus, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { nichesFromVoice, saveNiches } from "@/actions/onboarding";
 import { Button } from "@/components/ui/button";
 import { VoiceButton } from "@/components/voice/voice-button";
 import type { SpeechEngine } from "@/hooks/use-voice-input";
 import { NICHES, NICHE_ROLE_LABELS, nicheById, type NicheRole } from "@/lib/onboarding/catalogue";
-import type { NicheChoice, Pillar } from "@/lib/onboarding/schemas";
+import { cleanPillar, PILLAR_MAX_CHARS, PILLARS_MAX, type NicheChoice, type Pillar } from "@/lib/onboarding/schemas";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -78,10 +78,23 @@ export function NicheStep({ engine, initialNiches, suggestedIds, initialPillars 
     });
   }
 
+  /** Adds pillars (cleaned, de-duplicated, capped) and keeps existing ones first. */
+  function mergePillars(labels: string[]) {
+    setPillars((prev) => {
+      const next = [...prev];
+      for (const raw of labels) {
+        const label = cleanPillar(raw);
+        if (label.length < 2 || next.some((p) => p.label.toLowerCase() === label.toLowerCase())) continue;
+        if (next.length >= PILLARS_MAX) break;
+        next.push({ label, selected: true });
+      }
+      return next;
+    });
+  }
+
   function addPillar() {
-    const label = newPillar.trim();
-    if (label.length < 2) return;
-    setPillars((prev) => (prev.some((p) => p.label.toLowerCase() === label.toLowerCase()) ? prev : [...prev, { label, selected: true }]));
+    if (newPillar.trim().length < 2) return;
+    mergePillars([newPillar]);
     setNewPillar("");
     setAddingPillar(false);
   }
@@ -93,14 +106,7 @@ export function NicheStep({ engine, initialNiches, suggestedIds, initialPillars 
       return;
     }
     if (result.niches.length) setChoices(normalise(result.niches));
-    if (result.pillars.length) {
-      setPillars((prev) => [
-        ...prev,
-        ...result.pillars
-          .filter((label) => !prev.some((p) => p.label.toLowerCase() === label.toLowerCase()))
-          .map((label) => ({ label, selected: true })),
-      ]);
-    }
+    if (result.pillars.length) mergePillars(result.pillars);
     toast.success(`Updated your mix from what you said`);
   }
 
@@ -228,8 +234,8 @@ export function NicheStep({ engine, initialNiches, suggestedIds, initialPillars 
             </h2>
             <ul className="mt-3 space-y-2">
               {pillars.map((p, i) => (
-                <li key={p.label}>
-                  <label className="flex cursor-pointer items-start gap-3 text-[15px] text-ink">
+                <li key={p.label} className="group flex items-start gap-2">
+                  <label className="flex flex-1 cursor-pointer items-start gap-3 text-[15px] text-ink">
                     <input
                       type="checkbox"
                       checked={p.selected}
@@ -240,10 +246,20 @@ export function NicheStep({ engine, initialNiches, suggestedIds, initialPillars 
                     />
                     {p.label}
                   </label>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${p.label}`}
+                    onClick={() => setPillars((prev) => prev.filter((_, j) => j !== i))}
+                    className="mt-0.5 rounded-md p-1 text-muted-foreground opacity-60 hover:bg-accent hover:text-ink group-hover:opacity-100"
+                  >
+                    <X className="size-3.5" />
+                  </button>
                 </li>
               ))}
             </ul>
-            {addingPillar ? (
+            {pillars.length >= PILLARS_MAX ? (
+              <p className="mt-3 text-sm text-muted-foreground">That&rsquo;s {PILLARS_MAX} pillars — remove one to add another.</p>
+            ) : addingPillar ? (
               <form
                 className="mt-3 flex gap-2"
                 onSubmit={(e) => {
@@ -256,7 +272,7 @@ export function NicheStep({ engine, initialNiches, suggestedIds, initialPillars 
                   value={newPillar}
                   onChange={(e) => setNewPillar(e.target.value)}
                   placeholder="e.g. Hostel reviews"
-                  maxLength={80}
+                  maxLength={PILLAR_MAX_CHARS}
                   className="h-9 min-w-0 flex-1 rounded-lg border border-border px-3 text-sm outline-none focus:border-ink"
                 />
                 <Button type="submit" size="sm">

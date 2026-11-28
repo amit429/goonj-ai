@@ -67,3 +67,25 @@ describe("first read", () => {
     expect(window?.lift).toBeGreaterThan(1);
   });
 });
+
+describe("content pillars", () => {
+  it("shortens long spoken pillars at a word boundary instead of rejecting them", async () => {
+    const { cleanPillar, pillarsSchema, PILLAR_MAX_CHARS } = await import("@/lib/onboarding/schemas");
+    const spoken =
+      "I want to do a full series where I break down every single rupee I spend on budget trips across India.";
+    const cleaned = cleanPillar(spoken);
+    expect(cleaned.length).toBeLessThanOrEqual(PILLAR_MAX_CHARS);
+    expect(spoken.startsWith(cleaned)).toBe(true);
+    expect(cleaned).not.toMatch(/\s$/);
+
+    const parsed = pillarsSchema.safeParse([{ label: spoken, selected: true }]);
+    expect(parsed.success).toBe(true);
+  });
+
+  it("de-duplicates and caps lists", async () => {
+    const { cleanPillarList, PILLARS_MAX } = await import("@/lib/onboarding/schemas");
+    const list = cleanPillarList(["Hostel food", "hostel food.", ...Array.from({ length: 20 }, (_, i) => `Pillar ${i}`)]);
+    expect(list.filter((p) => p.toLowerCase() === "hostel food")).toHaveLength(1);
+    expect(list).toHaveLength(PILLARS_MAX);
+  });
+});

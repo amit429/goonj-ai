@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { type ReadPost } from "@/lib/insights/profile-stats";
 import { firstKeywordIndex, NICHES, NICHE_IDS, NICHE_ROLES } from "@/lib/onboarding/catalogue";
-import type { FirstRead, FirstReadPost } from "@/lib/onboarding/schemas";
+import { cleanPillarList, type FirstRead, type FirstReadPost } from "@/lib/onboarding/schemas";
 import { aiAvailable, generateJson } from "../ai/gemini";
 
 export { basicRead, bestWindow } from "@/lib/insights/profile-stats";
@@ -17,7 +17,11 @@ const themesSchema = z.object({
     .min(1)
     .max(5)
     .describe("Content themes with their share of posts in percent; shares add up to about 100"),
-  pillars: z.array(z.string()).min(3).max(6).describe("Recurring content series or formats, 3–8 words each"),
+  pillars: z
+    .array(z.string())
+    .min(3)
+    .max(6)
+    .describe("Recurring content series or formats as short names (2–6 words, under 60 characters), e.g. 'Hostel food rankings'"),
   language: z.object({
     primary: z.string().describe("e.g. Hinglish, Hindi, English, Tamil"),
     detail: z.string().describe("e.g. 'Hinglish (82%), English'"),
@@ -116,7 +120,7 @@ export async function analyseThemes(
   return {
     summary: { text: result.summary, highlights: result.highlights },
     themes: result.themes,
-    pillars: result.pillars,
+    pillars: cleanPillarList(result.pillars),
     language: result.language,
     suggestedNiches: niches,
     analysedWith,

@@ -203,7 +203,12 @@ const saveNichesSchema = z.object({ niches: nicheChoicesSchema.min(1, "Pick at l
 export async function saveNiches(input: z.input<typeof saveNichesSchema>): Promise<Result<object>> {
   const user = await userOrRedirect();
   const parsed = saveNichesSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check your picks." };
+  if (!parsed.success) {
+    // Our own schema messages are written for people; anything else gets a generic line.
+    const issue = parsed.error.issues[0];
+    const friendly = issue?.code === "custom" || /pillar|niche/i.test(issue?.message ?? "");
+    return { ok: false, error: friendly && issue ? issue.message : "Some of your picks didn't look right. Check them and try again." };
+  }
 
   await db.creatorProfile.update({
     where: { userId: user.id },
