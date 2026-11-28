@@ -11,7 +11,7 @@
     "postinstall": "prisma generate",
     "db:up": "docker compose -f docker-compose.dev.yml up -d --wait",
     "db:down": "docker compose -f docker-compose.dev.yml down",
-    "db:migrate": "prisma migrate dev && prisma generate",
+    "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:setup": "prisma migrate deploy && prisma db seed",
@@ -20,7 +20,8 @@
     "vercel-build": "prisma generate && if [ \"$VERCEL_ENV\" = \"production\" ]; then prisma migrate deploy; fi && next build",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "test:e2e:live": "E2E_BASE_URL=https://goonj-ai.vercel.app playwright test"
+    "test:e2e:live": "E2E_BASE_URL=https://goonj-ai.vercel.app playwright test",
+    "db:generate": "prisma generate"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

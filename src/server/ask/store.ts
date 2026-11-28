@@ -1,0 +1,164 @@
+import "server-only";
+import type { Prisma } from "@/generated/prisma/client";
+import type { Block, UserMeta } from "@/lib/ask/blocks";
+import { runQuery, type PostQuery, type QueryPost } from "@/lib/insights/query";
+import { formatCompact } from "@/lib/format";
+import { db } from "../db";
+
+const json = (v: unknown) => v as Prisma.InputJsonValue;
+const PENDING_TTL_MS = 10 * 60_000;
+
+// ─── Threads and messages ───────────────────────────────────────────────────
+
+export async function ownedThread(userId: string, threadId: string) {
+  return db.thread.findFirst({ where: { id: threadId, userId } });
+}
+
+export async function createThread(userId: string, firstQuestion: string) {
+  const title = firstQuestion.length > 70 ? `${firstQuestion.slice(0, 67).trimEnd()}…` : firstQuestion;
+  return db.thread.create({ data: { userId, title } });
+}
+
+export async function addUserMessage(threadId: string, text: string, meta: UserMeta) {
+  return db.message.create({ data: { threadId, role: "user", text, meta: json(meta) } });
+}
+
+export type AnswerMeta = {
+  intent: string;
+  query?: PostQuery;
+  headline?: string;
+  by?: "gemini" | "rules";
+};
+
+export async function addAnswer(threadId: string, blocks: Block[], meta: AnswerMeta, summary?: string) {
+  const text = blocks.find((b) => b.type === "headline")?.text ?? blocks.find((b) => b.type === "text")?.text ?? "";
+  const [message] = await db.$transaction([
+    db.message.create({ data: { threadId, role: "goonj", text, blocks: json(blocks), meta: json(meta) } }),
+    db.thread.update({ where: { id: threadId }, data: { ...(summary ? { summary } : {}), updatedAt: new Date() } }),
+  ]);
+  return message;
+}
+
+/** The query behind the latest analytics answer, for follow-ups and tracking. */
+export async function lastQuery(threadId: string): Promise<{ query: PostQuery; headline?: string } | null> {
+  const answers = await db.message.findMany({
+    where: { threadId, role: "goonj" },
+    orderBy: { createdAt: "desc" },
+    take: 6,
+    select: { meta: true },
+  });
+  for (const a of answers) {
+    const meta = a.meta as AnswerMeta;
+    if (meta?.query) return { query: meta.query, headline: meta.headline };
+  }
+  return null;
+}
+
+export async function listThreads(userId: string) {
+  return db.thread.findMany({
+    where: { userId },
+    orderBy: { updatedAt: "desc" },
+    take: 50,
+    select: { id: true, title: true, kind: true, summary: true, updatedAt: true },
+  });
+}
+
+export async function threadWithMessages(userId: string, threadId: string) {
+  return db.thread.findFirst({
+    where: { id: threadId, userId },
+    include: { messages: { orderBy: { createdAt: "asc" } } },
+  });
+}
+
+// ─── Confirmation gate ──────────────────────────────────────────────────────
+
+export async function createPendingAction(userId: string, threadId: string | null, tool: string, args: unknown, summary: string) {
+  return db.pendingAction.create({
+    data: { userId, threadId, tool, args: json(args), summary, expiresAt: new Date(Date.now() + PENDING_TTL_MS) },
+  });
+}
+
+/** The thread's newest undecided, unexpired confirmation. */
+export async function openPendingAction(userId: string, threadId: string) {
+  return db.pendingAction.findFirst({
+    where: { userId, threadId, decided: null, expiresAt: { gt: new Date() } },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export type DecisionResult =
+  | { ok: true; decision: "yes"; trackerId: string; title: string }
+  | { ok: true; decision: "no" }
+  | { ok: false; reason: "not_found" | "expired" | "already_decided" };
+
+/**
+ * Decides a pending action. Only a "yes" performs the write, exactly once
+ * (the update is conditional on it still being undecided).
+ */
+export async function decidePendingAction(
+  userId: string,
+  actionId: string,
+  decision: "yes" | "no",
+  posts: QueryPost[],
+): Promise<DecisionResult> {
+  const action = await db.pendingAction.findFirst({ where: { id: actionId, userId } });
+  if (!action) return { ok: false, reason: "not_found" };
+  if (action.decided) return { ok: false, reason: "already_decided" };
+  if (action.expiresAt < new Date()) return { ok: false, reason: "expired" };
+
+  const claimed = await db.pendingAction.updateMany({
+    where: { id: actionId, decided: null },
+    data: { decided: decision, decidedAt: new Date() },
+  });
+  if (claimed.count === 0) return { ok: false, reason: "already_decided" };
+  await markConfirmBlock(action.threadId, actionId, decision);
+  if (decision === "no") return { ok: true, decision: "no" };
+
+  if (action.tool === "create_tracker") {
+    const { title, query } = action.args as { title: string; query: PostQuery };
+    const value = trackerValue(query, posts);
+    const tracker = await db.tracker.create({
+      data: { userId, title, query: json(query), lastValue: json(value), prevValue: json(value) },
+    });
+    return { ok: true, decision: "yes", trackerId: tracker.id, title };
+  }
+  return { ok: false, reason: "not_found" };
+}
+
+/** Keeps the stored confirm block in step with the decision, so reloads show it. */
+async function markConfirmBlock(threadId: string | null, actionId: string, decision: "yes" | "no") {
+  if (!threadId) return;
+  const messages = await db.message.findMany({ where: { threadId, role: "goonj" }, orderBy: { createdAt: "desc" }, take: 5 });
+  for (const m of messages) {
+    const blocks = m.blocks as Block[];
+    if (!blocks.some((b) => b.type === "confirm" && b.actionId === actionId)) continue;
+    const next = blocks.map((b) => (b.type === "confirm" && b.actionId === actionId ? { ...b, status: decision } : b));
+    await db.message.update({ where: { id: m.id }, data: { blocks: json(next) } });
+    return;
+  }
+}
+
+// ─── Trackers ───────────────────────────────────────────────────────────────
+
+export type TrackerValue = { value: number | null; display: string; at: string };
+
+/** Reruns a tracked question and reduces it to one number for the Home card. */
+export function trackerValue(query: PostQuery, posts: QueryPost[], now = new Date()): TrackerValue {
+  const result = runQuery(posts, query, now);
+  const at = now.toISOString();
+  if (result.comparison?.ratio != null) {
+    return { value: result.comparison.ratio, display: `${result.comparison.ratio.toFixed(1)}×`, at };
+  }
+  const first = result.groups[0];
+  if (!first) return { value: null, display: "—", at };
+  const metric = result.primaryMetric;
+  const v = metric === "count" ? first.count : (first[metric] as number | null);
+  if (v == null) return { value: null, display: "—", at };
+  const display =
+    metric === "engagementRate" ? `${(v * 100).toFixed(1)}%` : metric === "medianRatio" ? `${v.toFixed(1)}×` : formatCompact(Math.round(v));
+  return { value: v, display, at };
+}
+
+export async function listTrackers(userId: string) {
+  return db.tracker.findMany({ where: { userId }, orderBy: { createdAt: "desc" } });
+}

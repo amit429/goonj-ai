@@ -33,6 +33,9 @@ model User {
   accounts Account[]
   profile  CreatorProfile?
   tracking Competitor[]
+  threads  Thread[]
+  pending  PendingAction[]
+  trackers Tracker[]
 
   @@map("users")
 }
@@ -241,4 +244,95 @@ model CreatorProfile {
   ownAccount InstagramAccount? @relation(fields: [ownAccountId], references: [id], onDelete: SetNull)
 
   @@map("creator_profiles")
+}
+
+// ─── Ask: threads, answers, confirmations, trackers ─────────────────────────
+
+enum ThreadKind {
+  ask
+  brainstorm
+  dump
+}
+
+enum MessageRole {
+  user
+  goonj
+}
+
+/// One conversation in the Ask inbox.
+model Thread {
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String     @map("user_id") @db.Uuid
+  title     String
+  kind      ThreadKind @default(ask)
+  /// Short label under the title in the thread list, e.g. "1.9× the views".
+  summary   String?
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@index([userId, updatedAt(sort: Desc)])
+  @@map("threads")
+}
+
+/// A turn in a thread. Goonj's answers are stored as their blocks.
+model Message {
+  id        String      @id @default(uuid()) @db.Uuid
+  threadId  String      @map("thread_id") @db.Uuid
+  role      MessageRole
+  text      String
+  /// Answer blocks (text, table, chart, posts, followups, confirm…).
+  blocks    Json        @default("[]")
+  /// For user turns: how it was said (voice/typed, duration, language, fillers).
+  /// For answers: the intent and the PostQuery that produced it (for follow-ups).
+  meta      Json        @default("{}")
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  thread Thread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
+  @@map("messages")
+}
+
+/// The confirmation gate: write tools create one of these, and only a yes
+/// (tapped, typed or spoken) performs the write. Expires after 10 minutes.
+model PendingAction {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  threadId  String?   @map("thread_id") @db.Uuid
+  tool      String
+  args      Json
+  summary   String
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  decided   String? /// "yes" | "no"
+  decidedAt DateTime? @map("decided_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("pending_actions")
+}
+
+/// A question asked once and re-answered on every data refresh.
+model Tracker {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  title     String
+  kind      String   @default("posts") /// posts | niche | competitor
+  cadence   String   @default("weekly")
+  /// The PostQuery (or preset) to rerun.
+  query     Json
+  /// { value: number, label: string, at: ISO date }
+  lastValue Json?    @map("last_value")
+  prevValue Json?    @map("prev_value")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("trackers")
 }
