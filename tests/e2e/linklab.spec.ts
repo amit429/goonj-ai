@@ -189,3 +189,30 @@ test.describe("Link Lab", () => {
     }
   });
 });
+
+test.describe("Diagnostics", () => {
+  test.skip(({ isMobile }) => isMobile, "Built for the web layout");
+
+  test("shows the call log with its filters, and explains an empty one", async ({ page }) => {
+    await openLab(page);
+    await page.getByRole("link", { name: "Diagnostics" }).click();
+    await expect(page).toHaveURL(/\/diagnostics/);
+    await expect(page.getByRole("heading", { name: "Diagnostics" })).toBeVisible();
+    await expect(page.getByText("Every call Goonj makes to HikerAPI and Gemini")).toBeVisible();
+    for (const t of ["Calls", "Failures", "HikerAPI requests used", "Gemini calls", "HikerAPI requests left"]) await expect(page.getByText(t, { exact: true }).first()).toBeVisible();
+    // Filters are links that keep each other.
+    await page.getByRole("link", { name: "Failures" }).click();
+    await expect(page).toHaveURL(/outcome=error/);
+    await page.getByRole("link", { name: "HikerAPI", exact: true }).click();
+    await expect(page).toHaveURL(/outcome=error/);
+    await expect(page).toHaveURL(/provider=hikerapi/);
+    await page.getByRole("link", { name: "Last 7d" }).click();
+    await expect(page).toHaveURL(/range=7d/);
+    await expect(page.getByRole("link", { name: "Last 7d" })).toHaveAttribute("aria-pressed", "true");
+    // With sample data no calls are made, so it says what to expect.
+    await expect(page.getByText(/No calls match|Failed|OK/).first()).toBeVisible();
+    // The balance check reports when no key is set instead of failing silently.
+    await page.getByRole("button", { name: "Check now (free)" }).click();
+    await expect(page.getByText(/HIKERAPI_KEY is not set|requests|Couldn't reach|HikerAPI answered/).first()).toBeVisible({ timeout: 15_000 });
+  });
+});
