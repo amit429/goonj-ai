@@ -10,7 +10,16 @@ export const TAB_LABELS: Record<ReportTab, string> = { summary: "Summary", metri
 export const STAGES = ["media", "owner", "comments", "video", "compare", "summary"] as const;
 export type Stage = (typeof STAGES)[number];
 export type StageState = "pending" | "running" | "done" | "skipped" | "failed";
-export type Stages = Partial<Record<Stage, { state: StageState; note?: string }>>;
+export type StageInfo = {
+  state: StageState;
+  /** Plain words for the creator */
+  note?: string;
+  /** The technical part (HTTP status and what the provider said), for Diagnostics */
+  detail?: string;
+  /** When this state was set (ms), so a stage stuck "running" can be told from one in progress */
+  at?: number;
+};
+export type Stages = Partial<Record<Stage, StageInfo>>;
 
 export type OwnerSnap = { username: string; fullName: string | null; followers: number; igUserId: string; profilePicUrl: string | null; verified: boolean };
 

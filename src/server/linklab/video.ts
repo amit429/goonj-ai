@@ -1,4 +1,5 @@
 import "server-only";
+import { VideoUnavailableError } from "@/lib/linklab/errors";
 import { type VideoRead, type VideoReadBody, videoReadSchema } from "@/lib/linklab/types";
 import { generateJson } from "../ai/gemini";
 
@@ -10,7 +11,6 @@ import { generateJson } from "../ai/gemini";
 const MAX_BYTES = 18 * 1024 * 1024; // inline limit for one Gemini request, with room for the prompt
 const MAX_SECONDS = 180;
 
-export class VideoUnavailableError extends Error {}
 
 export async function fetchVideo(url: string): Promise<{ base64: string; mimeType: string; bytes: number }> {
   let res: Response;

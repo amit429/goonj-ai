@@ -7,7 +7,15 @@ import { db } from "../db";
 type Row = NonNullable<Awaited<ReturnType<typeof db.linkReport.findUnique>>>;
 const json = (v: unknown) => v as Prisma.InputJsonValue;
 
+const TERMINAL = new Set(["done", "skipped", "failed"]);
+
+/** A report is finished once its last stage has run, whatever else happened on the way. */
+export function isSettled(status: string, stages: Stages): boolean {
+  return status === "running" && !!stages.media && stages.media.state === "done" && TERMINAL.has(stages.summary?.state ?? "") && stages.summary?.state !== "failed";
+}
+
 export function toReport(r: Row): ReportData {
+  const stages = (r.stages ?? {}) as Stages;
   return {
     id: r.id,
     url: r.url,
@@ -16,9 +24,9 @@ export function toReport(r: Row): ReportData {
     source: r.source,
     points: r.points.filter(isPoint) as PointId[],
     questions: r.questions,
-    status: r.status as ReportData["status"],
+    status: isSettled(r.status, stages) ? "ready" : (r.status as ReportData["status"]),
     error: r.error,
-    stages: (r.stages ?? {}) as Stages,
+    stages,
     saved: r.saved,
     createdAt: r.createdAt.toISOString(),
     media: r.media as MediaSnap | null,
@@ -33,12 +41,15 @@ export function toReport(r: Row): ReportData {
 
 export async function getReport(userId: string, id: string): Promise<ReportData | null> {
   const row = await db.linkReport.findFirst({ where: { id, userId } });
-  return row ? toReport(row) : null;
+  if (!row) return null;
+  // Heal a report that finished but was never marked so (it would otherwise show "loading" forever).
+  if (isSettled(row.status, (row.stages ?? {}) as Stages)) await db.linkReport.update({ where: { id }, data: { status: "ready" } }).catch(() => {});
+  return toReport(row);
 }
 
 /** One stage's state, written atomically so stages that run side by side can't overwrite each other. */
-export async function setStage(id: string, stage: Stage, state: StageState, note?: string) {
-  const patch = JSON.stringify({ [stage]: { state, ...(note ? { note } : {}) } });
+export async function setStage(id: string, stage: Stage, state: StageState, note?: string, detail?: string) {
+  const patch = JSON.stringify({ [stage]: { state, at: Date.now(), ...(note ? { note } : {}), ...(detail ? { detail: detail.slice(0, 300) } : {}) } });
   await db.$executeRaw`UPDATE link_reports SET stages = stages || ${patch}::jsonb, updated_at = now() WHERE id = ${id}::uuid`;
 }
 

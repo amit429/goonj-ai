@@ -95,7 +95,7 @@ export async function setReportPoints(reportId: string, points: string[], questi
   const fresh = (await getReport(user.id, report.id))!;
   const summary = await writeSummary({ ...fresh, points: pts }, user.preferredLang);
   const answers = asks.length ? await answerQuestions({ ...fresh, points: pts, questions: asks }, asks) : undefined;
-  await patchReport(report.id, { summary: { ...summary, ...(answers ? { answers } : {}) } as never });
+  await patchReport(report.id, { summary: { ...summary, ...(answers ? { answers } : {}) } as never, status: "ready" });
   await setStage(report.id, "summary", "done");
   return { ok: true, report: (await getReport(user.id, report.id))! };
 }
@@ -250,6 +250,28 @@ export async function runReportCommand(reportId: string, text: string): Promise<
         return fail("Couldn't answer that just now. Try again.");
       }
   }
+}
+
+/**
+ * Try one failed part again (the comments, the creator's reels or the video),
+ * then rewrite the comparison and the short answer that depended on it.
+ * Nothing that already worked is read again.
+ */
+export async function retryReportStage(reportId: string, stage: "owner" | "comments" | "video"): Promise<{ ok: true; report: ReportData } | Fail> {
+  const user = await getCurrentUser();
+  if (!user) return fail("Sign in again.");
+  if (!["owner", "comments", "video"].includes(stage)) return fail("That step can't be retried.");
+  const id = z.string().uuid().parse(reportId);
+  const before = await getReport(user.id, id);
+  if (!before) return fail("That report is gone.");
+  await setStage(id, stage, "pending");
+  await runStage(user.id, id, stage);
+  for (const dependent of ["compare", "summary"] as const) {
+    await setStage(id, dependent, "pending");
+    await runStage(user.id, id, dependent);
+  }
+  const report = await getReport(user.id, id);
+  return report ? { ok: true, report } : fail("That report is gone.");
 }
 
 const HOOK_READS_WANTED = 5;

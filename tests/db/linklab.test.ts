@@ -1,12 +1,16 @@
 import "dotenv/config";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/server/db";
 import { providerForSource } from "@/server/instagram";
 import { sampleExampleLinks } from "@/server/instagram/sample-data";
 import { syncAccount } from "@/server/instagram/sync";
 import { parseInstagramLink } from "@/lib/linklab/url";
 import { STAGES } from "@/lib/linklab/types";
+import { ProviderError } from "@/lib/instagram/types";
+import { SampleProvider } from "@/server/instagram/provider";
+import { recordCall, withCallContext } from "@/server/observability/calls";
 import { runStage } from "@/server/linklab/pipeline";
+import { getReport } from "@/server/linklab/reports";
 import { numbersAreGrounded, factLines } from "@/lib/linklab/summary";
 
 /**
@@ -95,5 +99,80 @@ describe("a link that isn't there", () => {
     const mine = await db.linkReport.findFirstOrThrow({ where: { userId } });
     expect(await runStage(other.id, mine.id, "media")).toBeNull();
     await db.user.delete({ where: { id: other.id } });
+  });
+});
+
+
+describe("when a part fails", () => {
+  const link = () => sampleExampleLinks()[2];
+  const create = async () => {
+    const parsed = parseInstagramLink(link().url);
+    if (!parsed.ok || parsed.kind !== "post") throw new Error("bad link");
+    return db.linkReport.create({ data: { userId, url: parsed.canonical, kind: "reel", shortcode: parsed.shortcode, source: "sample", points: ["comment_mood", "hook_timing"] } });
+  };
+
+  it("a failing comments call leaves only comments empty: everything else finishes and the report is ready", async () => {
+    const spy = vi.spyOn(SampleProvider.prototype, "listComments").mockRejectedValue(new ProviderError("NOT_FOUND", "x", { status: 404, endpoint: "/v2/media/comments", detail: "Media not found" }));
+    try {
+      const row = await create();
+      let r = null;
+      for (const stage of STAGES) r = await runStage(userId, row.id, stage);
+      expect(r!.stages.comments).toMatchObject({ state: "failed" });
+      expect(r!.stages.comments!.note).toMatch(/comments/i);
+      expect(r!.stages.comments!.note).not.toMatch(/account|handle/i);
+      expect(r!.stages.comments!.detail).toContain("404");
+      expect(r!.stages.comments!.detail).toContain("Media not found");
+      for (const s of ["media", "owner", "video", "compare", "summary"] as const) expect(r!.stages[s]?.state, s).toBe("done");
+      expect(r!.comments).toBeNull();
+      expect(r!.video).not.toBeNull();
+      expect(r!.summary!.text.length).toBeGreaterThan(10);
+      expect(r!.status).toBe("ready");
+    } finally {
+      spy.mockRestore();
+    }
+  }, 120_000);
+
+  it("a stage already running is left alone; one stuck for minutes is run again", async () => {
+    const row = await create();
+    await runStage(userId, row.id, "media");
+    const marker = (at: number) => db.$executeRaw`UPDATE link_reports SET stages = stages || ${JSON.stringify({ comments: { state: "running", at } })}::jsonb WHERE id = ${row.id}::uuid`;
+
+    await marker(Date.now() - 5_000); // a reload while another request is mid-way
+    const spy = vi.spyOn(SampleProvider.prototype, "listComments");
+    expect((await runStage(userId, row.id, "comments"))!.stages.comments!.state).toBe("running");
+    expect(spy).not.toHaveBeenCalled();
+
+    await marker(Date.now() - 10 * 60_000); // the function that ran it was cut off long ago
+    expect((await runStage(userId, row.id, "comments"))!.stages.comments!.state).toBe("done");
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+  }, 120_000);
+
+  it("a report that finished but was never marked ready is healed, not left loading", async () => {
+    const row = await create();
+    for (const stage of STAGES) await runStage(userId, row.id, stage);
+    await db.linkReport.update({ where: { id: row.id }, data: { status: "running" } }); // the state the creator saw
+    const r = await getReport(userId, row.id);
+    expect(r!.status).toBe("ready");
+    expect((await db.linkReport.findUniqueOrThrow({ where: { id: row.id } })).status).toBe("ready");
+  }, 120_000);
+});
+
+describe("the call log", () => {
+  it("records a call with the user, report and stage it belonged to, and nothing secret", async () => {
+    const row = await db.linkReport.create({ data: { userId, url: "https://www.instagram.com/reel/AAAAAAAAAAA/", kind: "reel", source: "sample", points: [] } });
+    await withCallContext({ userId, reportId: row.id, stage: "comments" }, () =>
+      recordCall({ provider: "hikerapi", name: "/v2/media/comments", params: { id: "3721429341889683794" }, outcome: "error", status: 404, errorCode: "NOT_FOUND", detail: "Media not found", ms: 812 }),
+    );
+    const saved = await db.apiCall.findFirstOrThrow({ where: { reportId: row.id } });
+    expect(saved).toMatchObject({ provider: "hikerapi", name: "/v2/media/comments", outcome: "error", status: 404, userId, stage: "comments", ms: 812 });
+    expect(JSON.stringify(saved)).not.toMatch(/x-access-key|api[_-]?key/i);
+    await db.apiCall.deleteMany({ where: { reportId: row.id } });
+  });
+
+  it("recording never throws, even when the database refuses", async () => {
+    const spy = vi.spyOn(db.apiCall, "create").mockRejectedValue(new Error("db down"));
+    await expect(recordCall({ provider: "gemini", name: "m", outcome: "ok" })).resolves.toBeUndefined();
+    spy.mockRestore();
   });
 });

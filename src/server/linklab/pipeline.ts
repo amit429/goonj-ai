@@ -1,10 +1,12 @@
 import "server-only";
 import { featuresOf, HOOK_LABELS, hookTextOf, hookTypeOf, median, type HookType } from "@/lib/insights/features";
 import { bestPostingTime } from "@/lib/insights/presets";
-import { describeProviderError, ProviderError } from "@/lib/instagram/types";
+import { ProviderError } from "@/lib/instagram/types";
+import { describeStageError } from "@/lib/linklab/errors";
 import { compareWithMine, hookMixOf, postingWindowOf, reelMetrics, windowOf, type MyReel } from "@/lib/linklab/metrics";
 import type { CommentsRead, MediaSnap, OwnerSnap, ReportData, Stage, UsualSnap, VideoRead } from "@/lib/linklab/types";
 import { aiAvailable } from "../ai/gemini";
+import { withCallContext } from "../observability/calls";
 import { db } from "../db";
 import { providerForSource } from "../instagram";
 import type { InstagramProvider } from "../instagram/provider";
@@ -14,10 +16,12 @@ import { readComments } from "./comments-ai";
 import { answerQuestions } from "./assist";
 import { asJson, getReport, patchReport, setStage, toReport } from "./reports";
 import { writeSummary } from "./summary";
-import { readVideo, VideoUnavailableError } from "./video";
+import { readVideo } from "./video";
 
 const COMMENTS_TO_READ = 30;
 const REELS_FOR_USUAL = 12;
+/** A stage "running" for longer than this has been lost (the function that ran it was cut off). */
+const STAGE_LOCK_MS = 3 * 60_000;
 
 type Row = NonNullable<Awaited<ReturnType<typeof db.linkReport.findUnique>>>;
 const hashtagsOf = (caption: string) => (caption.match(/#[\p{L}\p{N}_]+/gu) ?? []).map((h) => h.toLowerCase()).slice(0, 20);
@@ -27,8 +31,6 @@ function provider(row: Row): InstagramProvider {
   if (!p) throw new ProviderError("UNAVAILABLE", "No live provider");
   return p;
 }
-
-const note = (error: unknown) => (error instanceof ProviderError ? describeProviderError(error.code) : error instanceof VideoUnavailableError ? error.message : "Couldn't read this part. Try again.");
 
 // ─── Stages ─────────────────────────────────────────────────────────────────
 
@@ -163,8 +165,10 @@ export const STAGE_ORDER: Stage[] = ["media", "owner", "comments", "video", "com
 export async function runStage(userId: string, reportId: string, stage: Stage): Promise<ReportData | null> {
   const row = await db.linkReport.findFirst({ where: { id: reportId, userId } });
   if (!row) return null;
-  const current = (row.stages as Record<string, { state?: string }> | null)?.[stage]?.state;
-  if (current === "done" || current === "skipped") return getReport(userId, reportId);
+  const info = (row.stages as Record<string, { state?: string; at?: number }> | null)?.[stage];
+  if (info?.state === "done" || info?.state === "skipped") return getReport(userId, reportId);
+  // Already being worked on (a reload, or a second tab): don't start it twice. A stage stuck "running" for minutes is dead and is run again.
+  if (info?.state === "running" && Date.now() - (info.at ?? 0) < STAGE_LOCK_MS) return getReport(userId, reportId);
 
   // Profiles have no reel to read comments or video from, and nothing to compare reel-by-reel.
   const skip = row.kind === "profile" && (stage === "comments" || stage === "video" || stage === "compare");
@@ -174,21 +178,25 @@ export async function runStage(userId: string, reportId: string, stage: Stage): 
   }
 
   await setStage(reportId, stage, "running");
-  try {
-    let message: string | undefined;
-    switch (stage) {
-      case "media": await stageMedia(row); break;
-      case "owner": message = await stageOwner(row); break;
-      case "comments": message = await stageComments(row); break;
-      case "video": message = await stageVideo(row); break;
-      case "compare": message = await stageCompare(row, userId); break;
-      case "summary": await stageSummary(row, userId); break;
+  // Every call to HikerAPI or Gemini made by this stage is recorded against this report and stage.
+  await withCallContext({ userId, reportId, stage }, async () => {
+    try {
+      let message: string | undefined;
+      switch (stage) {
+        case "media": await stageMedia(row); break;
+        case "owner": message = await stageOwner(row); break;
+        case "comments": message = await stageComments(row); break;
+        case "video": message = await stageVideo(row); break;
+        case "compare": message = await stageCompare(row, userId); break;
+        case "summary": await stageSummary(row, userId); break;
+      }
+      await setStage(reportId, stage, message ? "skipped" : "done", message);
+    } catch (error) {
+      console.error(`[linklab] ${stage} failed for ${reportId}`, error instanceof ProviderError ? `${error.code} ${error.meta.status ?? ""} ${error.meta.detail ?? ""}` : error);
+      const { note, detail } = describeStageError(stage, error);
+      await setStage(reportId, stage, "failed", note, detail);
+      if (stage === "media") await patchReport(reportId, { status: "failed", error: note });
     }
-    await setStage(reportId, stage, message ? "skipped" : "done", message);
-  } catch (error) {
-    console.error(`[linklab] ${stage} failed for ${reportId}`, error instanceof ProviderError ? error.code : error);
-    await setStage(reportId, stage, "failed", note(error));
-    if (stage === "media") await patchReport(reportId, { status: "failed", error: note(error) });
-  }
+  });
   return getReport(userId, reportId);
 }
