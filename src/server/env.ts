@@ -49,6 +49,15 @@ const schema = z.object({
     (value) => (typeof value === "string" && value.trim() !== "" ? value : undefined),
     z.string().default("gemini-3.5-flash-lite"),
   ),
+  // Ideas and scripts use Google's strongest model; quick voice edits use a faster one.
+  GEMINI_CREATIVE_MODEL: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() !== "" ? value : undefined),
+    z.string().default("gemini-4-carbon"),
+  ),
+  GEMINI_EDIT_MODEL: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() !== "" ? value : undefined),
+    z.string().default("gemini-4-argon"),
+  ),
   RESEARCH_ENABLED: booleanFlag(true),
 
   // Instagram public data

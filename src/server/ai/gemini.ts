@@ -29,12 +29,19 @@ export function aiAvailable(): boolean {
   return capabilities.brain === "gemini";
 }
 
-type Tier = "fast" | "smart";
+type Tier = "fast" | "smart" | "creative" | "edit";
 
-function modelFor(tier: Tier) {
-  return tier === "fast"
-    ? { model: env.GEMINI_TRANSCRIBE_MODEL, thinkingLevel: ThinkingLevel.MINIMAL }
-    : { model: env.GEMINI_MODEL, thinkingLevel: ThinkingLevel.LOW };
+function modelFor(tier: Tier): { model: string; thinkingLevel?: ThinkingLevel } {
+  switch (tier) {
+    case "fast":
+      return { model: env.GEMINI_TRANSCRIBE_MODEL, thinkingLevel: ThinkingLevel.MINIMAL };
+    case "smart":
+      return { model: env.GEMINI_MODEL, thinkingLevel: ThinkingLevel.LOW };
+    case "creative": // ideas and scripts: the strongest model, left to think as it needs
+      return { model: env.GEMINI_CREATIVE_MODEL };
+    case "edit": // "aur punchy": quick, targeted rewrites
+      return { model: env.GEMINI_EDIT_MODEL };
+  }
 }
 
 /** zod → JSON Schema in the subset Gemini accepts. */
@@ -42,6 +49,11 @@ function toGeminiSchema(schema: z.ZodType): unknown {
   const json = z.toJSONSchema(schema, { target: "draft-2020-12" }) as Record<string, unknown>;
   delete json.$schema;
   return json;
+}
+
+/** Creative work gets more variety; routing and extraction stay precise. */
+function tierTemperature(tier: Tier) {
+  return tier === "creative" ? 0.9 : tier === "edit" ? 0.7 : 0.3;
 }
 
 export type JsonRequest<S extends z.ZodType> = {
@@ -68,8 +80,8 @@ export async function generateJson<S extends z.ZodType>(req: JsonRequest<S>): Pr
       systemInstruction: req.system,
       responseMimeType: "application/json",
       responseJsonSchema: toGeminiSchema(req.schema),
-      thinkingConfig: { thinkingLevel },
-      temperature: 0.3,
+      ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
+      temperature: tierTemperature(req.tier),
       abortSignal: AbortSignal.timeout(req.timeoutMs ?? 30_000),
     },
   });

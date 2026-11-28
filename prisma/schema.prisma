@@ -39,6 +39,8 @@ model User {
   ideas    Idea[]
   plans    Plan[]
   todos    Todo[]
+  scripts  Script[]
+  hooks    SavedHook[]
 
   @@map("users")
 }
@@ -360,10 +362,13 @@ model Idea {
   why       String     @default("")
   /// Where it came from: "dump", "brainstorm" or "voice".
   origin    String     @default("dump")
+  /// "Low effort", "Medium effort"… shown on the board card.
+  effort    String     @default("")
   status    IdeaStatus @default(idea)
   createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  script Script?
 
   // The same idea can't be saved twice from one thread, however many times it is confirmed.
   @@unique([userId, threadId, title])
@@ -401,4 +406,68 @@ model Todo {
   @@unique([userId, threadId, text])
   @@index([userId, done])
   @@map("todos")
+}
+
+// ─── Scripts ────────────────────────────────────────────────────────────────
+
+/// The working script for an idea: hook, timed beats, shot list, caption,
+/// keywords and hashtags. Every change is also kept as a ScriptVersion.
+model Script {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  ideaId    String   @unique @map("idea_id") @db.Uuid
+  durationS Int      @default(30) @map("duration_s")
+  lang      String   @default("hinglish")
+  hook      String
+  /// [{ from, to, say, onScreen }]
+  beats     Json     @default("[]")
+  shotList  Json     @default("[]") @map("shot_list")
+  caption   String   @default("")
+  keywords  String[]
+  hashtags  String[]
+  /// { points: string[], sources: string[] } — why this should work, from the creator's own data
+  why       Json     @default("{}")
+  version   Int      @default(1)
+  /// "draft" | "ready"
+  status    String   @default("draft")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  idea     Idea            @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  versions ScriptVersion[]
+
+  @@index([userId, updatedAt(sort: Desc)])
+  @@map("scripts")
+}
+
+model ScriptVersion {
+  id        String   @id @default(uuid()) @db.Uuid
+  scriptId  String   @map("script_id") @db.Uuid
+  version   Int
+  /// The whole script as it was at this version.
+  snapshot  Json
+  /// What changed, e.g. "Hook: punchier, price first".
+  change    String   @default("")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  script Script @relation(fields: [scriptId], references: [id], onDelete: Cascade)
+
+  @@unique([scriptId, version])
+  @@map("script_versions")
+}
+
+model SavedHook {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  text      String
+  ideaId    String?  @map("idea_id") @db.Uuid
+  /// "script" | "voice" | "manual"
+  source    String   @default("script")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, text])
+  @@map("saved_hooks")
 }
