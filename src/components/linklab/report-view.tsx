@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Bookmark, BookmarkCheck, Check, ChevronLeft, Circle, Loader2, Minus, X } from "lucide-react";
 import { toast } from "sonner";
-import { hookInMyStyle, measureNextHook, refreshCompare, reportToIdeas, runReportCommand, runReportStage, scriptFromReport, setReportPoints, startReport, toggleSaved, trackOwner } from "@/actions/linklab";
+import { hookInMyStyle, measureNextHook, refreshCompare, reportToIdeas, retryReportStage, runReportCommand, runReportStage, scriptFromReport, setReportPoints, startReport, toggleSaved, trackOwner } from "@/actions/linklab";
 import { LinkBar } from "@/components/linklab/link-bar";
 import { CommentsTab } from "@/components/linklab/tabs/comments";
 import { CompareTab, type Me } from "@/components/linklab/tabs/compare";
@@ -72,7 +72,7 @@ function Progress({ report }: { report: ReportData }) {
               <span className={cn("mt-0.5 grid size-5 shrink-0 place-items-center rounded-full", st === "done" ? "bg-lime text-ink" : st === "running" ? "bg-violet-soft text-violet" : st === "failed" ? "bg-destructive-soft text-destructive" : "bg-muted text-muted-foreground")}>
                 {st === "done" ? <Check className="size-3" strokeWidth={3} /> : st === "running" ? <Loader2 className="size-3 animate-spin" /> : st === "skipped" ? <Minus className="size-3" /> : st === "failed" ? <X className="size-3" /> : <Circle className="size-2" />}
               </span>
-              <span><span className={cn("font-medium", st === "pending" ? "text-muted-foreground" : "text-ink")}>{STEP_LABELS[s](report)}</span>{report.stages[s]?.note && st !== "done" && <span className="block text-xs text-muted-foreground">{report.stages[s]!.note}</span>}</span>
+              <span><span className={cn("font-medium", st === "pending" ? "text-muted-foreground" : "text-ink")}>{STEP_LABELS[s](report)}</span>{report.stages[s]?.note && st !== "done" && <span className="block text-xs text-muted-foreground">{report.stages[s]!.note}</span>}{st === "failed" && <Link href={`/diagnostics?report=${report.id}`} className="text-xs font-semibold text-violet hover:underline">See the call</Link>}</span>
             </li>
           );
         })}
@@ -97,22 +97,39 @@ export function ReportView({ initial, tab, me }: { initial: ReportData; tab: Rep
   const m = report.media;
   const ready = report.status === "ready";
 
-  // Reading the link: media first, then the parts that don't depend on each other side by side.
+  // Reading the link: media first, then the parts that don't depend on each other, then the comparison and the answer.
+  // No single failure may stop the run: every step is guarded, and the answer is always attempted.
   useEffect(() => {
     if (started.current || initial.status !== "running") return;
     started.current = true;
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
     const step = async (s: Stage) => {
-      const r = await runReportStage(initial.id, s);
-      if (r.ok) setReport((prev) => merge(prev, r.report));
-      else setNote({ text: r.error, bad: true });
-      return r.ok ? r.report : null;
+      // A step another tab (or a reload) is already running is waited for, not started twice.
+      for (let tries = 0; tries < 70; tries++) {
+        let r: Awaited<ReturnType<typeof runReportStage>> | null = null;
+        try {
+          r = await runReportStage(initial.id, s);
+        } catch {
+          // The connection or the server dropped mid-step: say so on that step and carry on with the rest.
+          setReport((prev) => ({ ...prev, stages: { ...prev.stages, [s]: { state: "failed", note: "The connection dropped while reading this. Try again.", at: Date.now() } } }));
+          return null;
+        }
+        if (!r.ok) { setNote({ text: r.error, bad: true }); return null; }
+        setReport((prev) => merge(prev, r.report));
+        if (r.report.stages[s]?.state === "running") { await sleep(3000); continue; }
+        return r.report;
+      }
+      return null;
     };
     void (async () => {
-      const first = await step("media");
-      if (!first || first.status === "failed") return;
-      await Promise.all([step("owner"), step("comments"), step("video")]);
-      await step("compare");
-      await step("summary");
+      try {
+        const first = await step("media");
+        if (!first || first.status === "failed") return;
+        await Promise.all([step("owner"), step("comments"), step("video")]);
+        await step("compare");
+      } finally {
+        await step("summary");
+      }
     })();
   }, [initial.id, initial.status]);
 
@@ -135,6 +152,10 @@ export function ReportView({ initial, tab, me }: { initial: ReportData; tab: Rep
   };
 
   const withBusy = async <T,>(label: string, fn: () => Promise<T>) => { setBusy(label); try { return await fn(); } finally { setBusy(null); } };
+  const retry = (stage: "owner" | "comments" | "video") => withBusy(`retry-${stage}`, async () => {
+    const r = await retryReportStage(report.id, stage);
+    if (r.ok) setReport((prev) => ({ ...prev, ...r.report })); else setNote({ text: r.error, bad: true });
+  });
   const makeIdeas = () => withBusy("ideas", async () => {
     const r = await reportToIdeas(report.id);
     setNote(r.ok ? { text: `Saved ${r.ideas.length} idea${r.ideas.length === 1 ? "" : "s"} to your board: ${r.ideas.map((i) => `“${i.title}”`).join(", ")}`, links: [{ href: "/ideas", label: "Open the board" }] } : { text: r.error, bad: true });
@@ -210,6 +231,21 @@ export function ReportView({ initial, tab, me }: { initial: ReportData; tab: Rep
           {note.links?.map((l) => <Link key={l.href} href={l.href} className="font-semibold text-lime underline underline-offset-2">{l.label}</Link>)}
           <button aria-label="Dismiss" onClick={() => setNote(null)}><X className="size-4 opacity-70" /></button>
         </p>
+      )}
+
+      {ready && (["owner", "comments", "video"] as const).some((s) => report.stages[s]?.state === "failed") && (
+        <section role="alert" className="mt-4 rounded-xl border border-[#f3c9a3] bg-orange-soft px-4 py-3 text-sm" aria-label="Parts that couldn't be read">
+          <p className="font-semibold text-ink">Some parts of this report couldn’t be read</p>
+          <ul className="mt-2 space-y-2">
+            {(["owner", "comments", "video"] as const).filter((s) => report.stages[s]?.state === "failed").map((s) => (
+              <li key={s} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="min-w-0 flex-1"><span className="font-medium text-ink">{{ owner: "Their recent reels", comments: "Comments", video: "The video" }[s]}:</span> <span className="text-[#7c4a14]">{report.stages[s]?.note}</span>{report.stages[s]?.detail && <span className="block text-xs text-muted-foreground">{report.stages[s]?.detail}</span>}</span>
+                <button onClick={() => void retry(s)} disabled={busy === `retry-${s}`} className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">{busy === `retry-${s}` ? "Trying…" : "Try again"}</button>
+                <Link href={`/diagnostics?report=${report.id}`} className="text-xs font-semibold text-violet hover:underline">See the call</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {failed ? (

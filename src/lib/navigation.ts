@@ -8,6 +8,7 @@ import {
   Lightbulb,
   Link2,
   MessageCircle,
+  ScrollText,
   Search,
   Settings2,
   Activity,
@@ -58,6 +59,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: "/library", label: "Library", icon: BookOpen, ready: false },
       { href: "/settings", label: "Settings", icon: Settings2, ready: false },
+      { href: "/diagnostics", label: "Diagnostics", icon: ScrollText, ready: true },
     ],
   },
 ];
