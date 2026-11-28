@@ -114,3 +114,48 @@ export async function generateJson<S extends z.ZodType>(req: JsonRequest<S>): Pr
     throw error;
   }
 }
+
+// ─── Grounded web research ──────────────────────────────────────────────────
+
+export type Grounded = {
+  text: string;
+  /** Sources the model's search used, in the order Google lists them (redirect links; resolved later) */
+  chunks: { uri: string; title: string }[];
+  /** Which part of the text each source supports (byte offsets) */
+  supports: { segment?: { endIndex?: number }; groundingChunkIndices?: number[] }[];
+  queries: string[];
+};
+
+/**
+ * One answer grounded in Google Search. Grounding can't be combined with a
+ * structured-output schema (the citation data disappears), so this returns
+ * plain text plus the grounding metadata, and the caller reads both.
+ */
+export async function generateGrounded(req: { system: string; prompt: string; timeoutMs?: number }): Promise<Grounded> {
+  const model = env.GEMINI_RESEARCH_MODEL;
+  const params = { tool: "googleSearch", promptChars: req.prompt.length + req.system.length };
+  const started = Date.now();
+  let response;
+  try {
+    response = await gemini().models.generateContent({
+      model,
+      contents: [{ role: "user", parts: [{ text: req.prompt }] }],
+      config: { systemInstruction: req.system, tools: [{ googleSearch: {} }], temperature: 0.2, abortSignal: AbortSignal.timeout(req.timeoutMs ?? 90_000) },
+    });
+  } catch (error) {
+    const e = error as { status?: number; name?: string; message?: string };
+    await recordCall({ provider: "gemini", name: model, params, outcome: "error", status: e.status ?? null, errorCode: e.name === "TimeoutError" || e.name === "AbortError" ? "TIMEOUT" : "UPSTREAM", detail: e.message, ms: Date.now() - started });
+    throw error;
+  }
+  const meta = response.candidates?.[0]?.groundingMetadata;
+  const chunks = (meta?.groundingChunks ?? []).map((c) => ({ uri: c.web?.uri ?? "", title: c.web?.title ?? "" }));
+  const text = response.text ?? "";
+  const usage = response.usageMetadata;
+  const tokens = usage ? { promptTokens: usage.promptTokenCount, outputTokens: usage.candidatesTokenCount } : {};
+  if (!text) {
+    await recordCall({ provider: "gemini", name: model, params: { ...params, ...tokens }, outcome: "error", errorCode: "EMPTY", detail: "The model returned no text", ms: Date.now() - started });
+    throw new Error(`Gemini (${model}) returned no text`);
+  }
+  await recordCall({ provider: "gemini", name: model, params: { ...params, ...tokens, searches: meta?.webSearchQueries?.length ?? 0, sources: chunks.length }, outcome: "ok", ms: Date.now() - started, bytes: text.length });
+  return { text, chunks, supports: (meta?.groundingSupports ?? []) as Grounded["supports"], queries: meta?.webSearchQueries ?? [] };
+}

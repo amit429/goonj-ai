@@ -58,6 +58,11 @@ const schema = z.object({
     (value) => (typeof value === "string" && value.trim() !== "" ? value : undefined),
     z.string().default("gemini-4-argon"),
   ),
+  // Web research (Google Search grounding) uses a strong model: accuracy matters more than speed here.
+  GEMINI_RESEARCH_MODEL: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() !== "" ? value : undefined),
+    z.string().default("gemini-4-carbon"),
+  ),
   RESEARCH_ENABLED: booleanFlag(true),
 
   // Instagram public data

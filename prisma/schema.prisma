@@ -42,6 +42,7 @@ model User {
   scripts  Script[]
   hooks    SavedHook[]
   reports  LinkReport[]
+  briefs   ResearchBrief[]
 
   @@map("users")
 }
@@ -561,4 +562,45 @@ model ApiCall {
   @@index([userId, at(sort: Desc)])
   @@index([reportId, at(sort: Desc)])
   @@map("api_calls")
+}
+
+// ─── Web research ───────────────────────────────────────────────────────────
+
+/// One research question and everything found for it: a plan, a web part with
+/// numbered sources, Instagram sections computed from real data, and an answer.
+/// Built in stages, like Link Lab reports.
+model ResearchBrief {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  /// What was said or typed, as it was
+  question  String
+  title     String    @default("")
+  /// "planning" | "awaiting" (needs a go-ahead to spend Instagram requests) | "running" | "ready" | "failed"
+  status    String    @default("planning")
+  error     String?
+  plan      Json?
+  stages    Json      @default("{}")
+  /// { text, sources: [{ n, title, host, url }], by, sample }
+  web       Json?
+  /// Instagram sections: creators, top reels, hooks, formats, hashtags, audio, your page
+  sections  Json?
+  /// { segments, points, table, askNext, by }
+  answer    Json?
+  /// Temporary choices: { webOnly, contextId }
+  work      Json?
+  /// Ideas and reports made from or linked to this brief
+  linked    Json      @default("[]")
+  saved     Boolean   @default(false)
+  /// "monthly" re-runs the web part on a schedule
+  schedule  String?
+  nextRunAt DateTime? @map("next_run_at") @db.Timestamptz(6)
+  lastRunAt DateTime? @map("last_run_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([schedule, nextRunAt])
+  @@map("research_briefs")
 }
