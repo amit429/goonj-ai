@@ -2,16 +2,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useMemo, useRef, useState, useTransition } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Bookmark, BookmarkCheck, CalendarDays, Check, ChevronRight, Copy, History, Loader2, Pencil, Sparkles, Undo2 } from "lucide-react";
 import { toast } from "sonner";
-import { editScriptPart, generateScriptFor, restoreScriptVersion, saveHook, setScriptPart, setScriptStatus } from "@/actions/ideas";
+import { editScriptByVoice, generateScriptFor, restoreScriptVersion, saveHook, setScriptPart, setScriptStatus } from "@/actions/ideas";
 import { ScriptsArt } from "@/components/ideas/ideas-art";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useRegisterVoiceTarget } from "@/components/voice/voice-target";
 import { inferScriptIntent } from "@/lib/ideas/commands";
+import { currentValue } from "@/lib/ideas/edit";
 import { pace, scriptToText } from "@/lib/ideas/export";
-import { DURATIONS, type EditTarget, LANGS, type Lang, LANG_LABELS, targetKey, targetLabel, wordCount } from "@/lib/ideas/types";
+import { DURATIONS, type EditTarget, LANGS, type Lang, LANG_LABELS, targetLabel, wordCount } from "@/lib/ideas/types";
 import type { ScriptView } from "@/lib/ideas/view";
 import { cn } from "@/lib/utils";
 
@@ -51,7 +52,10 @@ function Segment({ label, value, options, onChange, disabled }: { label: string;
   );
 }
 
-type Change = { key: string; label: string; instruction: string; options: string[]; versionBefore: number; applied: string };
+type Multi = { instruction: string; understood: string; versionBefore: number; changes: { key: string; label: string; before: string; after: string; options: string[] }[] };
+type Change = {
+  /** What to edit when another option is picked (differs from `key` for on-screen text). */
+  editKey: string; key: string; label: string; instruction: string; options: string[]; versionBefore: number; applied: string };
 
 
 type EditorState = {
@@ -67,26 +71,27 @@ type EditorState = {
   undo: () => Promise<void>;
   pick: (o: string) => Promise<void>;
   saveByHand: () => Promise<void>;
+  flash: string[];
 };
 const EditorCtx = createContext<EditorState | null>(null);
 
 /** One part of the script: tappable, selectable, editable by hand, and carrying its voice-edit banner. */
 function Part({ id, label, children, className }: { id: string; label?: string; children: React.ReactNode; className?: string }) {
-  const { view, selected, setSelected, editing, setEditing, change, setChange, more, setMore, undo, pick, saveByHand } = useContext(EditorCtx)!;
+  const { view, selected, setSelected, editing, setEditing, change, setChange, more, setMore, undo, pick, saveByHand, flash } = useContext(EditorCtx)!;
     const active = selected === id;
     const isEditing = editing?.key === id;
     const target = parsePart(id);
     return (
-      <div data-part={id} onClick={() => setSelected(id)} className={cn("group/part relative rounded-xl transition-shadow", active && "ring-2 ring-violet ring-offset-2", className)}>
+      <div data-part={id} onClick={() => setSelected(id)} className={cn("group/part relative rounded-xl transition-shadow", active && "ring-2 ring-violet ring-offset-2", flash.includes(id) && !active && "bg-lime-soft ring-2 ring-lime ring-offset-2", className)}>
         {label && <p className="mb-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">{label}</p>}
         {isEditing ? (
-          <div onClick={(e) => e.stopPropagation()}>
-            <textarea autoFocus value={editing.text} onChange={(e) => setEditing({ key: id, text: e.target.value })} rows={Math.min(6, Math.max(2, Math.ceil(editing.text.length / 60)))} aria-label={`Edit ${targetLabel(target)}`} className="w-full resize-none rounded-lg border border-ink p-2.5 text-[15px] outline-none" />
+          <div onClick={(e) => e.stopPropagation()} className="col-span-full w-full min-w-0 flex-1">
+            <textarea autoFocus value={editing.text} onChange={(e) => setEditing({ key: id, text: e.target.value })} rows={3} aria-label={`Edit ${targetLabel(target)}`} className="field-sizing-content block max-h-72 min-h-[4.5rem] w-full resize-none rounded-lg border border-ink bg-white p-2.5 text-[15px] leading-snug outline-none" />
             <div className="mt-1.5 flex justify-end gap-2"><button onClick={() => setEditing(null)} className="text-sm text-muted-foreground">Cancel</button><button onClick={() => void saveByHand()} className="rounded-md bg-ink px-3 py-1 text-sm font-semibold text-white">Save</button></div>
           </div>
         ) : children}
         {!isEditing && view && (
-          <button aria-label={`Edit ${targetLabel(target)} by hand`} onClick={(e) => { e.stopPropagation(); setSelected(id); setEditing({ key: id, text: currentText(view, target) }); }} className="absolute right-1 top-1 grid size-7 place-items-center rounded-md text-muted-foreground opacity-0 hover:bg-accent hover:text-ink focus:opacity-100 group-hover/part:opacity-100"><Pencil className="size-3.5" /></button>
+          <button aria-label={`Edit ${targetLabel(target)} by hand`} onClick={(e) => { e.stopPropagation(); setSelected(id); setEditing({ key: id, text: currentValue(view, target) }); }} className="absolute right-1 top-1 grid size-7 place-items-center rounded-md text-muted-foreground opacity-0 hover:bg-accent hover:text-ink focus:opacity-100 group-hover/part:opacity-100"><Pencil className="size-3.5" /></button>
         )}
         {change?.key === id && !isEditing && (
           <div role="status" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg bg-lime-soft px-3 py-2 text-sm" onClick={(e) => e.stopPropagation()}>
@@ -120,6 +125,8 @@ export function ScriptEditor({ idea, script, bestWindow, preferredLang }: { idea
   const [selected, setSelected] = useState<string | null>(null);
   const [change, setChange] = useState<Change | null>(null);
   const [more, setMore] = useState(false);
+  const [multi, setMulti] = useState<Multi | null>(null);
+  const [flash, setFlash] = useState<string[]>([]);
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
   const [pending, setPending] = useState<{ lang: Lang; durationS: number } | null>(null);
   const [editing, setEditing] = useState<{ key: string; text: string } | null>(null);
@@ -139,17 +146,32 @@ export function ScriptEditor({ idea, script, bestWindow, preferredLang }: { idea
     router.refresh();
   };
 
-  const runEdit = async (text: string, target: EditTarget) => {
+  // Whatever was said: the server works out which parts it touches and changes them together.
+  const runVoiceEdit = async (text: string) => {
     if (!view) return;
-    setBusy(`Changing the ${targetLabel(target).toLowerCase()}…`);
-    setNote(null);
-    const r = await editScriptPart(view.id, target, text);
+    setBusy("Working out what to change…");
+    setNote(null); setChange(null); setMulti(null); setMore(false);
+    const r = await editScriptByVoice(view.id, text, selected);
     setBusy(null);
     if (!r.ok) return setNote({ text: r.error, bad: true });
+    if (r.changes.length === 0) return setNote({ text: r.understood || "I couldn't tell what to change. Say it a little differently?" });
     setLocal(r.view);
-    setChange({ key: targetKey(target), label: r.label, instruction: text, options: r.options, versionBefore: r.view.version - 1, applied: r.applied });
-    setMore(false);
+    // The hook is also beat 1, so both light up.
+    setFlash(r.changes.flatMap((c) => (c.key === "hook" ? ["hook", "beat:0"] : c.key.startsWith("onScreen:") ? [`beat:${c.key.split(":")[1]}`] : [c.key])));
+    if (r.changes.length === 1) {
+      const c = r.changes[0];
+      const key = c.key.startsWith("onScreen:") ? `beat:${c.key.split(":")[1]}` : c.key;
+      setChange({ key, editKey: c.key, label: c.label, instruction: text, options: c.options, versionBefore: r.versionBefore, applied: c.options[0] });
+    } else {
+      setMulti({ instruction: text, understood: r.understood, versionBefore: r.versionBefore, changes: r.changes });
+    }
   };
+
+  useEffect(() => {
+    if (!flash.length) return;
+    const t = setTimeout(() => setFlash([]), 7000);
+    return () => clearTimeout(t);
+  }, [flash]);
 
   const counts = { beats: view?.beats.length ?? 0, shots: view?.shotList.length ?? 0 };
   const onVoice = async (text: string) => {
@@ -159,15 +181,13 @@ export function ScriptEditor({ idea, script, bestWindow, preferredLang }: { idea
     }
     const intent = inferScriptIntent(text, counts);
     if (intent.kind === "rewrite") return void write({ lang: intent.lang ?? view.lang, durationS: intent.durationS ?? view.durationS });
-    const target = intent.target ?? (selected ? parsePart(selected) : null);
-    if (!target) return setNote({ text: "Tap or select a line first, or say which part: hook, caption, shot 3, beat 2…", bad: true });
-    await runEdit(text, target);
+    await runVoiceEdit(text);
   };
 
-  const chips = useMemo(() => (view ? ["Caption chhota karo", "English version bhi do", "Shot 3 ko simple karo"] : ["Iska script likho, 30 second, Hinglish mein"]), [view]);
+  const chips = useMemo(() => (view ? ["Hook aur punchy, caption chhota karo", "Price ₹4,000 kar do poori script mein", "English version bhi do"] : ["Iska script likho, 30 second, Hinglish mein"]), [view]);
   useRegisterVoiceTarget({
-    placeholder: view ? (selected ? `${targetLabel(parsePart(selected))} selected — say how to change it` : "Select any text, then say how to change it") : "Say “iska script likho”",
-    typePlaceholder: view ? "e.g. “aur punchy, price pehle”" : "e.g. “30 second ka script, Hinglish mein”",
+    placeholder: view ? (selected ? `${targetLabel(parsePart(selected))} selected — say what to change` : "Say what to change, anywhere in the script") : "Say “iska script likho”",
+    typePlaceholder: view ? "e.g. “hook punchy karo aur caption chhota”" : "e.g. “30 second ka script, Hinglish mein”",
     suggestions: chips,
     busy: busy !== null,
     busyText: busy ?? "Working…",
@@ -183,15 +203,16 @@ export function ScriptEditor({ idea, script, bestWindow, preferredLang }: { idea
   };
 
   const undo = async () => {
-    if (!view || !change) return;
-    const r = await restoreScriptVersion(view.id, change.versionBefore);
+    const back = change?.versionBefore ?? multi?.versionBefore;
+    if (!view || back === undefined) return;
+    const r = await restoreScriptVersion(view.id, back);
     if (!r.ok) return setNote({ text: r.error, bad: true });
-    setLocal(r.view); setChange(null);
-    setNote({ text: `Undone — back to how the ${change.label.toLowerCase()} was.` });
+    setLocal(r.view); setChange(null); setMulti(null); setFlash([]);
+    setNote({ text: change ? `Undone — back to how the ${change.label.toLowerCase()} was.` : "Undone — the script is back as it was." });
   };
   const pick = async (option: string) => {
     if (!view || !change) return;
-    const r = await setScriptPart(view.id, parsePart(change.key), option);
+    const r = await setScriptPart(view.id, parsePart(change.editKey), option);
     if (!r.ok) return setNote({ text: r.error, bad: true });
     setLocal(r.view); setChange({ ...change, applied: option }); setMore(false);
   };
@@ -251,7 +272,7 @@ export function ScriptEditor({ idea, script, bestWindow, preferredLang }: { idea
 
   const first = view.beats[0];
   return (
-    <EditorCtx.Provider value={{ view, selected, setSelected, editing, setEditing, change, setChange, more, setMore, undo, pick, saveByHand }}>
+    <EditorCtx.Provider value={{ view, selected, setSelected, editing, setEditing, change, setChange, more, setMore, undo, pick, saveByHand, flash }}>
     <div ref={root} onMouseUp={onMouseUp} className="mx-auto max-w-[2200px] pb-56">
       <div className="sticky top-0 z-20 -mx-2 bg-canvas/95 px-2 pb-3 pt-1 backdrop-blur">{header}</div>
 
@@ -260,6 +281,28 @@ export function ScriptEditor({ idea, script, bestWindow, preferredLang }: { idea
           <span className="flex-1">Rewrite as <strong>{LANG_LABELS[pending.lang]}, {pending.durationS} s</strong>? Your current version stays in history.</span>
           <button onClick={() => setPending(null)} className="text-muted-foreground">Cancel</button>
           <button onClick={() => void write(pending)} className="rounded-md bg-ink px-3 py-1.5 font-semibold text-white">Rewrite</button>
+        </div>
+      )}
+      {multi && (
+        <div role="status" aria-live="polite" className="mt-3 rounded-xl bg-lime-soft p-4 text-sm">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="flex-1 font-medium text-ink">{multi.understood || `Changed ${multi.changes.length} parts.`}</p>
+            <button onClick={() => { setMulti(null); setFlash([]); }} className="rounded-md bg-ink px-3 py-1.5 text-xs font-semibold text-white">Keep</button>
+            <button onClick={() => void undo()} className="inline-flex items-center gap-1 rounded-md border border-border bg-white px-3 py-1.5 text-xs font-semibold"><Undo2 className="size-3" />Undo all</button>
+          </div>
+          <p className="mt-1.5 flex flex-wrap gap-1.5 text-xs text-muted-foreground">Changed: {multi.changes.map((c) => <span key={c.key} className="rounded bg-white px-1.5 py-0.5 font-medium text-ink">{c.label}</span>)}</p>
+          <details className="mt-2">
+            <summary className="cursor-pointer text-xs font-semibold text-ink">See what changed</summary>
+            <ul className="mt-2 space-y-2">
+              {multi.changes.map((c) => (
+                <li key={c.key} className="rounded-lg bg-white p-2.5 text-[13px]">
+                  <p className="font-semibold text-ink">{c.label}</p>
+                  <p className="text-muted-foreground line-through decoration-muted-foreground/40">{c.before || "—"}</p>
+                  <p className="text-ink">{c.after}</p>
+                </li>
+              ))}
+            </ul>
+          </details>
         </div>
       )}
       {(note || busy) && (
@@ -331,15 +374,4 @@ export function ScriptEditor({ idea, script, bestWindow, preferredLang }: { idea
     </div>
     </EditorCtx.Provider>
   );
-}
-
-function currentText(v: ScriptView, t: EditTarget): string {
-  switch (t.field) {
-    case "hook": return v.hook;
-    case "caption": return v.caption;
-    case "keywords": return v.keywords.join(", ");
-    case "hashtags": return v.hashtags.join(" ");
-    case "beat": return v.beats[t.index]?.say ?? "";
-    case "shot": return v.shotList[t.index] ?? "";
-  }
 }
