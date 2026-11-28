@@ -20,10 +20,11 @@ test.beforeEach(({}, testInfo) => {
 const DUMP =
   "Okay random thoughts for December. Agle mahine budget travel pe focus karna hai. Goa under 5K wala idea ek series bana sakte hain. Har Monday Wednesday Friday raat 8:30 pe reel post karunga. Zostel ko reply karna hai is hafte. Mujhe nahi pata ki series ko ek hi naam dena chahiye ya nahi. Aur check karna hai ki travel creators kya rate lete hain.";
 
-test("the Research tab is gone; the tabs are All, Questions, Brain dumps, Brainstorms", async ({ page }) => {
+test("the tabs are Questions, Brain dumps and Brainstorms (no All, no Research)", async ({ page }) => {
   await openAsk(page);
-  for (const name of ["All", "Questions", "Brain dumps", "Brainstorms"]) await expect(page.getByRole("tab", { name })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Research" })).toHaveCount(0);
+  for (const name of ["Questions", "Brain dumps", "Brainstorms"]) await expect(page.getByRole("tab", { name })).toBeVisible();
+  for (const name of ["All", "Research"]) await expect(page.getByRole("tab", { name, exact: true })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Questions" })).toHaveAttribute("aria-selected", "true");
 });
 
 test("brain dump becomes a review sheet; only ticked items are saved, after one yes", async ({ page }) => {

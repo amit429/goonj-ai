@@ -16,8 +16,7 @@ export type ThreadItem = { id: string; title: string; kind: ThreadKind; summary:
 export type MessageItem = { id: string; role: "user" | "goonj"; text: string; blocks: Block[]; meta: Record<string, unknown> };
 export type Using = { pillars: string[]; niches: string[]; facts: { label: string; value: string }[]; pastDumps: string[] };
 
-const TABS: { id: "all" | ThreadKind; label: string }[] = [
-  { id: "all", label: "All" },
+const TABS: { id: ThreadKind; label: string }[] = [
   { id: "ask", label: "Questions" },
   { id: "dump", label: "Brain dumps" },
   { id: "brainstorm", label: "Brainstorms" },
@@ -78,7 +77,8 @@ export function AskView({
 }: { threads: ThreadItem[]; activeId: string | null; kind: ThreadKind | null; messages: MessageItem[]; using: Using | null }) {
   const router = useRouter();
   const { live, send, clearLive } = useAsk();
-  const [tab, setTab] = useState<"all" | ThreadKind>("all");
+  // Opens on the tab of the thread you are in; Questions otherwise.
+  const [tab, setTab] = useState<ThreadKind>(kind ?? "ask");
   const [query, setQuery] = useState("");
   const [saving, startSaving] = useTransition();
   const endRef = useRef<HTMLDivElement>(null);
@@ -94,7 +94,7 @@ export function AskView({
   const askHere = (q: string) => send(q, { via: "typed" }, activeId ?? undefined);
   const shown = messages;
   const effectiveKind: ThreadKind = kind ?? (liveHere && live?.blocks[0]?.type === "dump" ? "dump" : liveHere && live?.blocks.some((b) => b.type === "angles" || b.type === "facts") ? "brainstorm" : "ask");
-  const filtered = threads.filter((t) => (tab === "all" || t.kind === tab) && t.title.toLowerCase().includes(query.toLowerCase()));
+  const filtered = threads.filter((t) => t.kind === tab && t.title.toLowerCase().includes(query.toLowerCase()));
 
   const firstUser = shown.find((m) => m.role === "user");
   const dumpLayout = effectiveKind === "dump";
@@ -215,7 +215,7 @@ export function AskView({
                     </Link>
                   </li>
                 ))}
-                {filtered.length === 0 && <li className="px-3 py-4 text-sm text-muted-foreground">{tab === "all" ? "No threads yet. Ask something!" : `No ${TABS.find((x) => x.id === tab)?.label.toLowerCase()} yet.`}</li>}
+                {filtered.length === 0 && <li className="px-3 py-4 text-sm text-muted-foreground">{`No ${TABS.find((x) => x.id === tab)?.label.toLowerCase()} yet.`}</li>}
               </ul>
             </div>
           </aside>
