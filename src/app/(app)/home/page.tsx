@@ -47,7 +47,7 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
   const headline = range === 7 ? "this week" : `in the last ${range} days`;
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-4 py-1">
+    <div className="mx-auto max-w-[2200px] space-y-4 py-1">
       {/* ── Phone ─────────────────────────────────────────────── */}
       <div className="space-y-5 lg:hidden">
         <div className="flex items-center gap-3">

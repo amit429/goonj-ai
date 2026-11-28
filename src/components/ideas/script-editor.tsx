@@ -252,7 +252,7 @@ export function ScriptEditor({ idea, script, bestWindow, preferredLang }: { idea
   const first = view.beats[0];
   return (
     <EditorCtx.Provider value={{ view, selected, setSelected, editing, setEditing, change, setChange, more, setMore, undo, pick, saveByHand }}>
-    <div ref={root} onMouseUp={onMouseUp} className="mx-auto max-w-[1400px] pb-56">
+    <div ref={root} onMouseUp={onMouseUp} className="mx-auto max-w-[2200px] pb-56">
       <div className="sticky top-0 z-20 -mx-2 bg-canvas/95 px-2 pb-3 pt-1 backdrop-blur">{header}</div>
 
       {pending && (
