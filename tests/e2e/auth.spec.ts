@@ -46,12 +46,18 @@ test.describe("authentication", () => {
     await expect(page.getByText("That email and password don't match.")).toBeVisible();
   });
 
-  test("try the demo opens the sample creator's workspace", async ({ page }) => {
+  test("try the demo opens the sample creator's workspace", async ({ page, request }) => {
+    const health = await (await request.get("/api/health")).json();
+
     await page.goto("/");
     await page.getByRole("button", { name: /Try the demo/ }).click();
     await expect(page).toHaveURL(/\/home/);
     await expect(page.getByText(/Good (morning|afternoon|evening), Kabir/)).toBeVisible();
-    await expect(page.getByText("Key not set: running on sample data")).toBeVisible();
+
+    // The banner shows only when a live service is missing its key.
+    const banner = page.getByText("Key not set: running on sample data");
+    if (health.mode === "live") await expect(banner).toBeHidden();
+    else await expect(banner).toBeVisible();
   });
 
   test("signed-in users skip the login page", async ({ page }) => {
