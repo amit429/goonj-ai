@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Keyboard, Loader2, Mic, Square, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAsk } from "@/components/ask/ask-provider";
+import { START_VOICE_EVENT, useVoiceTarget } from "@/components/voice/voice-target";
 import { Waveform } from "@/components/voice/voice-button";
 import { useVoiceInput, type SpeechEngine } from "@/hooks/use-voice-input";
 import { languageLabel, type Transcript } from "@/lib/voice/transcript";
@@ -20,7 +21,9 @@ function isTyping(el: EventTarget | null) {
 
 /** The black bar on every page: hold Space or tap the mic; Aa types instead. */
 export function VoiceBar({ engine, dictionary }: { engine: SpeechEngine; dictionary: string[] }) {
-  const { send, busy } = useAsk();
+  const ask = useAsk();
+  const page = useVoiceTarget();
+  const busy = page ? page.busy : ask.busy;
   const onAsk = usePathname().startsWith("/ask"); // Ask has its own suggestions
   const [draft, setDraft] = useState<Transcript | null>(null);
   const [editing, setEditing] = useState(false);
@@ -51,14 +54,17 @@ export function VoiceBar({ engine, dictionary }: { engine: SpeechEngine; diction
     (value: string, via: "voice" | "typed") => {
       const clean = value.trim();
       if (!clean || busy) return;
-      send(clean, {
-        via,
-        ...(via === "voice" && draft ? { raw: draft.raw } : {}),
-        ...(via === "voice" && draft ? { durationS: draft.durationS, language: languageLabel(draft.lang, draft.mixed), fillersRemoved: draft.fillersRemoved, corrections: draft.corrections } : {}),
-      });
+      if (page) void page.onSubmit(clean);
+      else {
+        ask.send(clean, {
+          via,
+          ...(via === "voice" && draft ? { raw: draft.raw } : {}),
+          ...(via === "voice" && draft ? { durationS: draft.durationS, language: languageLabel(draft.lang, draft.mixed), fillersRemoved: draft.fillersRemoved, corrections: draft.corrections } : {}),
+        });
+      }
       setDraft(null); setText(""); setTyping(false); setEditing(false);
     },
-    [busy, draft, send],
+    [busy, draft, ask, page],
   );
 
   // Hold Space (outside text fields) to talk; release to stop. Esc cancels.
@@ -79,6 +85,13 @@ export function VoiceBar({ engine, dictionary }: { engine: SpeechEngine; diction
     window.addEventListener("keyup", up);
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
   }, [voice, draft, busy]);
+
+  // Buttons elsewhere on the page (e.g. "Speak an idea") can start the mic.
+  useEffect(() => {
+    const go = () => { if (!busy && !draft) void voice.start(); };
+    window.addEventListener(START_VOICE_EVENT, go);
+    return () => window.removeEventListener(START_VOICE_EVENT, go);
+  }, [voice, busy, draft]);
 
   const hint = engine === "gemini" ? "Auto · Hinglish" : "Browser speech · Hindi";
 
@@ -104,10 +117,10 @@ export function VoiceBar({ engine, dictionary }: { engine: SpeechEngine; diction
           </div>
         )}
 
-        {!onAsk && !draft && !recording && !working && !typing && (
+        {(page || !onAsk) && !draft && !recording && !working && !typing && (
           <div className="hidden flex-wrap justify-center gap-2 lg:flex">
-            {SUGGESTIONS.map((s) => (
-              <button key={s} onClick={() => send(s)} disabled={busy} className="rounded-full border border-border bg-white px-3.5 py-1.5 text-sm text-ink shadow-sm hover:bg-accent disabled:opacity-50">{s}</button>
+            {(page ? page.suggestions : SUGGESTIONS).map((s) => (
+              <button key={s} onClick={() => (page ? void page.onSubmit(s) : ask.send(s))} disabled={busy} className="rounded-full border border-border bg-white px-3.5 py-1.5 text-sm text-ink shadow-sm hover:bg-accent disabled:opacity-50">{s}</button>
             ))}
           </div>
         )}
@@ -125,13 +138,13 @@ export function VoiceBar({ engine, dictionary }: { engine: SpeechEngine; diction
             <span className="flex flex-1 items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin text-lime" />Cleaning up what you said…</span>
           ) : typing ? (
             <form className="flex flex-1 items-center gap-2" onSubmit={(e) => { e.preventDefault(); submit(text, "typed"); }}>
-              <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="Type your question…" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-white/50" />
+              <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={page?.typePlaceholder ?? "Type your question…"} className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-white/50" />
               <button type="submit" disabled={!text.trim() || busy} className="rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-ink disabled:opacity-50">Send</button>
               <button type="button" aria-label="Close typing" onClick={() => { setTyping(false); setText(""); }}><X className="size-4 text-white/60" /></button>
             </form>
           ) : (
             <p className="flex-1 truncate text-[15px] text-white/90">
-              {busy ? "Goonj is answering…" : <>Ask this page anything — hold <kbd className="kbd">Space</kbd> or tap the mic</>}
+              {busy ? (page?.busyText ?? "Goonj is answering…") : <>{page?.placeholder ?? "Ask this page anything"} — hold <kbd className="kbd">Space</kbd> or tap the mic</>}
             </p>
           )}
           {!recording && !working && !typing && <span className="hidden text-xs text-white/60 sm:block">{hint}</span>}

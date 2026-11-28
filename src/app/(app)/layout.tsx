@@ -1,4 +1,5 @@
 import { AskProvider } from "@/components/ask/ask-provider";
+import { VoiceTargetProvider } from "@/components/voice/voice-target";
 import { VoiceBar } from "@/components/voice/voice-bar";
 import { MobileHeader, MobileTabs } from "@/components/shell/mobile-nav";
 import { Sidebar } from "@/components/shell/sidebar";
@@ -22,6 +23,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <AskProvider>
+    <VoiceTargetProvider>
     <div className="min-h-dvh lg:flex lg:gap-4 lg:p-3">
       <div className="hidden lg:block">
         <Sidebar user={shellUser} mode={modeOf(capabilities)} />
@@ -31,6 +33,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <MobileTabs />
       <VoiceBar engine={capabilities.speech} dictionary={[]} />
     </div>
+    </VoiceTargetProvider>
     </AskProvider>
   );
 }

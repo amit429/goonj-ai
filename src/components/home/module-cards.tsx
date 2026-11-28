@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { CalendarDays, Lightbulb, Mic, Radar } from "lucide-react";
+import { IDEA_STATUSES, type IdeaStatus, STATUS_LABELS } from "@/lib/ideas/types";
 
 /**
  * Home cards for modules still being built. They keep the design's layout
@@ -35,26 +37,35 @@ export function TrackersCard() {
   );
 }
 
-export function IdeasPipelineCard() {
-  const columns = ["Idea", "Scripting", "Ready", "Posted"];
+export function IdeasPipelineCard({ counts, next }: { counts: Record<IdeaStatus, number>; next: { id: string; title: string } | null }) {
+  const total = IDEA_STATUSES.reduce((n, s) => n + counts[s], 0);
   return (
     <article className="surface flex flex-col p-5">
-      <h3 className="font-semibold text-ink">Ideas pipeline</h3>
+      <div className="flex items-baseline justify-between">
+        <h3 className="font-semibold text-ink">Ideas pipeline</h3>
+        {total > 0 && <Link href="/ideas" className="text-sm font-medium text-violet hover:underline">Open board</Link>}
+      </div>
       <div className="mt-4 grid grid-cols-4 gap-2">
-        {columns.map((c) => (
-          <div key={c} className="rounded-xl bg-muted px-3 py-2.5">
-            <p className="text-xs text-muted-foreground">{c}</p>
-            <p className="mt-1 text-xl font-bold text-ink">0</p>
-          </div>
+        {IDEA_STATUSES.map((s) => (
+          <Link key={s} href="/ideas" className="rounded-xl bg-muted px-3 py-2.5 hover:bg-accent">
+            <p className="text-xs text-muted-foreground">{STATUS_LABELS[s]}</p>
+            <p className="mt-1 text-xl font-bold tabular-nums text-ink">{counts[s]}</p>
+          </Link>
         ))}
       </div>
-      <div className="mt-4 flex flex-1 items-start gap-3 rounded-xl border border-dashed border-border p-4">
-        <Lightbulb className="mt-0.5 size-5 shrink-0 text-violet" />
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          Ideas from your brain dumps and brainstorms land here. Try &ldquo;Okay random thoughts for December
-          content…&rdquo;
-        </p>
-      </div>
+      {next ? (
+        <Link href={`/ideas/${next.id}`} className="mt-4 flex flex-1 items-start gap-3 rounded-xl bg-lime-soft p-4 hover:bg-lime-soft/70">
+          <Lightbulb className="mt-0.5 size-5 shrink-0 text-[#3f5a00]" />
+          <p className="text-sm leading-relaxed text-ink"><span className="font-semibold">Ready to shoot:</span> {next.title}</p>
+        </Link>
+      ) : (
+        <div className="mt-4 flex flex-1 items-start gap-3 rounded-xl border border-dashed border-border p-4">
+          <Lightbulb className="mt-0.5 size-5 shrink-0 text-violet" />
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {total > 0 ? "Nothing is marked Ready yet. Open an idea and write its script." : <>Ideas from your brain dumps and brainstorms land here. Try &ldquo;Okay random thoughts for December content…&rdquo;</>}
+          </p>
+        </div>
+      )}
     </article>
   );
 }

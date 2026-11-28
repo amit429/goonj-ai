@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { firstNameOf, formatCompact, greetingFor, longDayLabel } from "@/lib/format";
 import { capabilities } from "@/server/capabilities";
 import { getHomeData, parseRange } from "@/server/insights/home";
+import { db } from "@/server/db";
 import { requireUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Home" };
@@ -38,6 +39,9 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
   }
 
   const { kpis } = data;
+  const grouped = await db.idea.groupBy({ by: ["status"], where: { userId: user.id }, _count: true });
+  const pipeline = { idea: 0, scripting: 0, ready: 0, posted: 0, ...Object.fromEntries(grouped.map((g) => [g.status, g._count])) };
+  const nextUp = await db.idea.findFirst({ where: { userId: user.id, status: "ready" }, orderBy: { createdAt: "desc" }, select: { id: true, title: true } });
   const engagement = kpis.engagement.value;
   const period = range === 7 ? "last week" : `previous ${range} days`;
   const headline = range === 7 ? "this week" : `in the last ${range} days`;
@@ -148,7 +152,7 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
         </section>
 
         <section className="grid grid-cols-3 gap-4">
-          <IdeasPipelineCard />
+          <IdeasPipelineCard counts={pipeline} next={nextUp} />
           <UpNextCard />
           <BrandDealsCard />
         </section>
