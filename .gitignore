@@ -44,8 +44,6 @@ next-env.d.ts
 # prisma generated client
 /src/generated
 
-# private product docs (PRD, design PDFs)
-/docs
 
 # local claude settings
 .claude/settings.local.json
