@@ -3,12 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { BoardCommand } from "@/lib/ideas/commands";
-import { type EditTarget, type IdeaStatus, IDEA_STATUSES, LANGS, type Lang, DURATIONS, editTargetSchema, targetLabel } from "@/lib/ideas/types";
+import { type EditTarget, type IdeaStatus, IDEA_STATUSES, LANGS, type Lang, DURATIONS, editTargetSchema, targetKey, targetLabel } from "@/lib/ideas/types";
 import type { ScriptView } from "@/lib/ideas/view";
 import { loadAskContext } from "@/server/ask/context";
 import { db } from "@/server/db";
 import { draftIdea, interpretBoardCommand } from "@/server/ideas/board";
-import { applyEdit, currentValue, editPart, writeScript } from "@/server/ideas/script-writer";
+import { applyEdit, currentValue } from "@/lib/ideas/edit";
+import { applyPlan, planEdits, writeScript } from "@/server/ideas/script-writer";
 import { getScriptView, loadBody, restoreVersion, saveEdit, saveScript } from "@/server/ideas/scripts";
 import { aiAvailable } from "@/server/ai/gemini";
 import { getCurrentUser } from "@/server/session";
@@ -188,38 +189,54 @@ export async function generateScriptFor(ideaId: string, params: { durationS: num
   }
 }
 
-export type EditOutcome =
-  | { ok: true; view: ScriptView; applied: string; label: string; previous: string; options: string[]; changed: string }
+export type VoiceEditOutcome =
+  | { ok: true; view: ScriptView; understood: string; versionBefore: number; changes: { key: string; label: string; before: string; after: string; options: string[] }[] }
   | Fail;
 
-/** "Aur punchy, price pehle": one part changes, nothing else does. The best option is applied; others are offered. */
-export async function editScriptPart(scriptId: string, rawTarget: EditTarget, instruction: string): Promise<EditOutcome> {
+/**
+ * Whatever the creator says about the script: work out which parts it touches
+ * (one or many: hook, lines, on-screen text, shots, caption, tags) and change
+ * them together, as a single version. A selected part is only a hint for "isko".
+ */
+export async function editScriptByVoice(scriptId: string, instruction: string, selectedKey: string | null): Promise<VoiceEditOutcome> {
   const user = await me();
   if (!user) return fail("Sign in again.");
-  const parsedTarget = editTargetSchema.safeParse(rawTarget);
-  if (!parsedTarget.success) return fail("Pick a part of the script to change.");
-  const target: EditTarget = parsedTarget.data;
-  const said = z.string().trim().min(2).max(2000).safeParse(instruction);
-  if (!said.success) return fail("Say how you want it changed.");
-  if (!aiAvailable()) return fail("Voice edits need the Gemini key. You can still type into any line.");
+  const said = z.string().trim().min(2).max(4000).safeParse(instruction);
+  if (!said.success) return fail("Say what you want changed.");
+  if (!aiAvailable()) return fail("Changing the script by voice needs the Gemini key. You can still type into any line.");
   const loaded = await loadBody(user.id, z.string().uuid().parse(scriptId));
   if (!loaded) return fail("That script is gone.");
   const { script, body } = loaded;
 
+  let selected: EditTarget | null = null;
+  if (selectedKey) {
+    const [field, i] = selectedKey.split(":");
+    const parsed = editTargetSchema.safeParse(i === undefined ? { field } : { field, index: Number(i) });
+    selected = parsed.success ? parsed.data : null;
+  }
+
   try {
-    const result = await editPart({ body, target, instruction: said.data, lang: script.lang as Lang, durationS: script.durationS });
-    const options = "options" in result ? result.options : [result.items.join(target.field === "hashtags" ? " " : ", ")];
-    const chosen = "options" in result ? result.options[0] : result.items;
-    const previous = currentValue(body, target);
-    const next = applyEdit(body, target, chosen);
-    const label = targetLabel(target);
-    const changed = `${label}: ${said.data.slice(0, 60)}`;
-    await saveEdit({ scriptId: script.id, body: next, change: changed });
+    const plan = await planEdits({ body, instruction: said.data, selected, lang: script.lang as Lang, durationS: script.durationS });
+    const { body: next, applied } = applyPlan(body, plan.changes);
+    if (applied.length === 0) {
+      const view = await getScriptView(user.id, script.id);
+      return view ? { ok: true, view, understood: plan.understood, versionBefore: script.version, changes: [] } : fail("That script is gone.");
+    }
+    const labels = applied.map((a) => targetLabel(a.target));
+    const note = `${labels.slice(0, 3).join(", ")}${labels.length > 3 ? ` +${labels.length - 3}` : ""}: ${said.data.slice(0, 50)}`;
+    const version = await saveEdit({ scriptId: script.id, body: next, change: note });
     touch();
     const view = await getScriptView(user.id, script.id);
-    return view ? { ok: true, view, applied: options[0], label, previous, options, changed } : fail("That script is gone.");
+    if (!view) return fail("That script is gone.");
+    return {
+      ok: true,
+      view,
+      understood: plan.understood,
+      versionBefore: version - 1,
+      changes: applied.map((a) => ({ key: targetKey(a.target), label: targetLabel(a.target), before: a.before, after: a.after, options: a.options })),
+    };
   } catch (error) {
-    console.error("[ideas] edit failed", error);
+    console.error("[ideas] voice edit failed", error);
     return fail("Couldn't change that just now. Try again.");
   }
 }

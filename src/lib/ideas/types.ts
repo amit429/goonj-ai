@@ -56,6 +56,7 @@ export type EditTarget =
   | { field: "keywords" }
   | { field: "hashtags" }
   | { field: "beat"; index: number }
+  | { field: "onScreen"; index: number }
   | { field: "shot"; index: number };
 
 export const editTargetSchema = z.discriminatedUnion("field", [
@@ -64,12 +65,13 @@ export const editTargetSchema = z.discriminatedUnion("field", [
   z.object({ field: z.literal("keywords") }),
   z.object({ field: z.literal("hashtags") }),
   z.object({ field: z.literal("beat"), index: z.number().int().min(0).max(7) }),
+  z.object({ field: z.literal("onScreen"), index: z.number().int().min(0).max(7) }),
   z.object({ field: z.literal("shot"), index: z.number().int().min(0).max(7) }),
 ]);
 
 export const targetKey = (t: EditTarget) => ("index" in t ? `${t.field}:${t.index}` : t.field);
 export const targetLabel = (t: EditTarget) =>
-  t.field === "beat" ? `Beat ${t.index + 1}` : t.field === "shot" ? `Shot ${t.index + 1}` : t.field[0].toUpperCase() + t.field.slice(1);
+  t.field === "beat" ? `Beat ${t.index + 1}` : t.field === "onScreen" ? `Beat ${t.index + 1} on-screen text` : t.field === "shot" ? `Shot ${t.index + 1}` : t.field[0].toUpperCase() + t.field.slice(1);
 
 export const ideaDraftSchema = z.object({
   title: z.string().describe("Short idea title in the creator's words"),

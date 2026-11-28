@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { inferScriptIntent, matchIdea, parseBoardCommandRules, type BoardIdea, type BoardTodo } from "@/lib/ideas/commands";
-import { applyEdit, currentValue } from "@/server/ideas/script-writer";
+import { applyEdit, currentValue } from "@/lib/ideas/edit";
+import { applyPlan } from "@/server/ideas/script-writer";
 import { normaliseBeats, ruleScript, splitBeats } from "@/lib/ideas/rule-script";
 import { scriptBodySchema, wordBudget } from "@/lib/ideas/types";
 
@@ -93,5 +94,42 @@ describe("script structure", () => {
     expect(currentValue(next, { field: "shot", index: 1 })).toBe("A new shot");
     // Editing the hook keeps beat 1 (the spoken hook) in step with it.
     expect(applyEdit(body, { field: "hook" }, "New hook").beats[0].say).toBe("New hook");
+  });
+});
+
+describe("applying a whole-script edit plan", () => {
+  const body = {
+    ...ruleScript({ title: "Goa in ₹5000", hook: "₹5000 mein Goa?", format: "" }, 30, "hinglish"),
+    caption: "₹5000 mein Goa possible hai",
+  };
+  const change = (part: "hook" | "beat" | "onScreen" | "shot" | "caption" | "keywords" | "hashtags", index: number | null, text: string) => ({ part, index, options: [text, "alt one", "alt two"] });
+
+  it("changes every part the request touches, in one go, and nothing else", () => {
+    const { body: next, applied } = applyPlan(body, [change("hook", null, "₹4000 mein Goa?"), change("onScreen", 2, "₹4000 total"), change("caption", null, "₹4000 mein Goa possible hai"), change("shot", 2, "A new shot")]);
+    expect(applied.map((a) => a.target.field)).toEqual(["hook", "onScreen", "caption", "shot"]);
+    expect(next.hook).toBe("₹4000 mein Goa?");
+    expect(next.beats[0].say).toBe("₹4000 mein Goa?"); // hook and beat 1 stay one line
+    expect(next.beats[1].onScreen).toBe("₹4000 total");
+    expect(next.beats[1].say).toBe(body.beats[1].say);
+    expect(next.caption).toContain("₹4000");
+    expect(next.shotList[1]).toBe("A new shot");
+    expect(next.shotList[0]).toBe(body.shotList[0]);
+    expect(next.hashtags).toEqual(body.hashtags);
+  });
+
+  it("keeps the other rewrites as options and reports before and after", () => {
+    const { applied } = applyPlan(body, [change("caption", null, "New caption")]);
+    expect(applied[0]).toMatchObject({ before: body.caption, after: "New caption", options: ["New caption", "alt one", "alt two"] });
+  });
+
+  it("drops impossible indices, repeats, no-ops and a beat 1 line that the hook already rewrites", () => {
+    const { applied } = applyPlan(body, [change("beat", 99, "x"), change("shot", 0, "x"), change("caption", null, body.caption), change("hook", null, "New hook"), change("beat", 1, "Competing line"), change("hook", null, "Again")]);
+    expect(applied.map((a) => a.target.field)).toEqual(["hook"]);
+  });
+
+  it("an empty plan changes nothing", () => {
+    const { body: next, applied } = applyPlan(body, []);
+    expect(applied).toHaveLength(0);
+    expect(next).toEqual(body);
   });
 });
