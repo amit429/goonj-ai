@@ -62,8 +62,17 @@ export async function POST(request: Request) {
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
-      const send = (event: string, data: unknown) =>
-        controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+      // If the browser has left (Back, closed tab) the stream is gone, but the answer is
+      // still worth finishing and saving, so sending just becomes a no-op.
+      let open = true;
+      const send = (event: string, data: unknown) => {
+        if (!open) return;
+        try {
+          controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+        } catch {
+          open = false;
+        }
+      };
 
       try {
         send("thread", { id: threadId, title: thread.title });
@@ -106,7 +115,11 @@ export async function POST(request: Request) {
         console.error("[ask] turn failed", error);
         send("error", { message: "Something went wrong while answering. Please try again." });
       } finally {
-        controller.close();
+        try {
+          controller.close();
+        } catch {
+          // already closed
+        }
       }
     },
   });

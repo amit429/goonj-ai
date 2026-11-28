@@ -42,11 +42,16 @@ export function AskProvider({ children }: { children: React.ReactNode }) {
   // follow-up still lands in it before the URL has caught up.
   const threadRef = useRef<string | null>(null);
   const busyRef = useRef(false);
+  const prevPath = useRef(pathname);
   useEffect(() => {
+    const was = prevPath.current;
+    prevPath.current = pathname;
     pathRef.current = pathname;
     const inThread = pathname.match(/^\/ask\/([0-9a-f-]{36})/)?.[1];
     if (inThread) threadRef.current = inThread;
-    else if (!busyRef.current) threadRef.current = null; // left Ask, or opened a new thread
+    // Leaving a thread for a landing page (Back, or another tab) forgets it, even if an
+    // answer is still streaming; the next thing you say starts a new thread.
+    else if (/^\/ask\/[0-9a-f-]{36}/.test(was) || !pathname.startsWith("/ask")) threadRef.current = null;
   }, [pathname]);
 
   const send = useCallback(

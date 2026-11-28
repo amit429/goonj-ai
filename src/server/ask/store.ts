@@ -73,7 +73,19 @@ export async function threadWithMessages(userId: string, threadId: string) {
 
 // ─── Confirmation gate ──────────────────────────────────────────────────────
 
+/**
+ * Creates a confirmation. Any older, still-open confirmation for the same
+ * kind of change in this thread is replaced by it, so there is only ever one
+ * live card — you can't confirm the same ideas twice from two cards.
+ */
 export async function createPendingAction(userId: string, threadId: string | null, tool: string, args: unknown, summary: string) {
+  if (threadId) {
+    const older = await db.pendingAction.findMany({ where: { userId, threadId, tool, decided: null }, select: { id: true } });
+    if (older.length) {
+      await db.pendingAction.updateMany({ where: { id: { in: older.map((o) => o.id) }, decided: null }, data: { decided: "replaced", decidedAt: new Date() } });
+      for (const o of older) await markConfirmBlock(threadId, o.id, "replaced");
+    }
+  }
   return db.pendingAction.create({
     data: { userId, threadId, tool, args: json(args), summary, expiresAt: new Date(Date.now() + PENDING_TTL_MS) },
   });
@@ -89,7 +101,7 @@ export async function openPendingAction(userId: string, threadId: string) {
 
 export type DecisionResult =
   | { ok: true; decision: "yes"; kind: "tracker"; trackerId: string; title: string }
-  | { ok: true; decision: "yes"; kind: "items"; title: string }
+  | { ok: true; decision: "yes"; kind: "items"; title: string; created: number }
   | { ok: true; decision: "no" }
   | { ok: false; reason: "not_found" | "expired" | "already_decided" };
 
@@ -119,29 +131,36 @@ export async function decidePendingAction(
   if (action.tool === "create_tracker") {
     const { title, query } = action.args as { title: string; query: PostQuery };
     const value = trackerValue(query, posts);
-    const tracker = await db.tracker.create({
-      data: { userId, title, query: json(query), lastValue: json(value), prevValue: json(value) },
-    });
+    // Tracking the same question twice keeps the one tracker.
+    const existing = await db.tracker.findFirst({ where: { userId, title } });
+    const tracker =
+      existing ??
+      (await db.tracker.create({ data: { userId, title, query: json(query), lastValue: json(value), prevValue: json(value) } }));
     return { ok: true, decision: "yes", kind: "tracker", trackerId: tracker.id, title };
   }
   if (action.tool === "save_items") {
     const a = action.args as SaveItemsArgs;
-    await db.$transaction([
-      ...a.ideas.map((i) => db.idea.create({ data: { userId, threadId: action.threadId, title: i.title, hook: i.hook, format: i.format, pillar: i.pillar, why: i.why, origin: a.origin } })),
-      ...a.plans.map((p) => db.plan.create({ data: { userId, threadId: action.threadId, goal: p.goal, steps: json(p.steps), timeframe: p.timeframe } })),
-      ...a.todos.map((t) => db.todo.create({ data: { userId, threadId: action.threadId, text: t.text, due: t.due } })),
+    // skipDuplicates + the unique indexes make saving idempotent: anything already
+    // on the board from this thread is left alone, never saved a second time.
+    const [ideas, plans, todos] = await db.$transaction([
+      db.idea.createMany({ skipDuplicates: true, data: a.ideas.map((i) => ({ userId, threadId: action.threadId, title: i.title, hook: i.hook, format: i.format, pillar: i.pillar, why: i.why, origin: a.origin })) }),
+      db.plan.createMany({ skipDuplicates: true, data: a.plans.map((p) => ({ userId, threadId: action.threadId, goal: p.goal, steps: json(p.steps), timeframe: p.timeframe })) }),
+      db.todo.createMany({ skipDuplicates: true, data: a.todos.map((t) => ({ userId, threadId: action.threadId, text: t.text, due: t.due })) }),
     ]);
     if (a.messageId) await markDumpSaved(a.messageId);
     if (a.angleIds?.length && action.threadId) await markAnglesSaved(action.threadId, a.angleIds);
-    return { ok: true, decision: "yes", kind: "items", title: action.summary };
+    const created = ideas.count + plans.count + todos.count;
+    const asked = a.ideas.length + a.plans.length + a.todos.length;
+    const title = created === 0 ? "These were already on your Ideas board, nothing new was added." : created < asked ? `${created} new (${asked - created} already saved).` : action.summary;
+    return { ok: true, decision: "yes", kind: "items", title, created };
   }
   return { ok: false, reason: "not_found" };
 }
 
 /** Keeps the stored confirm block in step with the decision, so reloads show it. */
-async function markConfirmBlock(threadId: string | null, actionId: string, decision: "yes" | "no") {
+async function markConfirmBlock(threadId: string | null, actionId: string, decision: "yes" | "no" | "replaced") {
   if (!threadId) return;
-  const messages = await db.message.findMany({ where: { threadId, role: "goonj" }, orderBy: { createdAt: "desc" }, take: 5 });
+  const messages = await db.message.findMany({ where: { threadId, role: "goonj" }, orderBy: { createdAt: "desc" }, take: 30 });
   for (const m of messages) {
     const blocks = m.blocks as Block[];
     if (!blocks.some((b) => b.type === "confirm" && b.actionId === actionId)) continue;

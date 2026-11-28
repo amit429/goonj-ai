@@ -365,6 +365,8 @@ model Idea {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  // The same idea can't be saved twice from one thread, however many times it is confirmed.
+  @@unique([userId, threadId, title])
   @@index([userId, status])
   @@map("ideas")
 }
@@ -380,6 +382,7 @@ model Plan {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, threadId, goal])
   @@index([userId])
   @@map("plans")
 }
@@ -395,6 +398,7 @@ model Todo {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, threadId, text])
   @@index([userId, done])
   @@map("todos")
 }

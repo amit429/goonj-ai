@@ -21,7 +21,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:live": "E2E_BASE_URL=https://goonj-ai.vercel.app playwright test",
-    "db:generate": "prisma generate"
+    "db:generate": "prisma generate",
+    "test:db": "vitest run --config vitest.db.config.mts"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

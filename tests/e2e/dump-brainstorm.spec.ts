@@ -133,12 +133,14 @@ test("a thread has a Back link to the tab it came from, and the header stays fix
   await expect(page.getByRole("heading", { name: "Dump it all out loud" })).toBeVisible();
 
   await page.getByRole("tab", { name: "Brainstorms" }).click();
+  await expect(page.getByRole("heading", { name: "Think it through with Goonj" })).toBeVisible({ timeout: 30_000 });
   await say(page, "Soch raha hoon travel ke saath thoda finance content bhi try karun");
   await expect(page.getByRole("heading", { name: "What Goonj is using" })).toBeVisible({ timeout: 30_000 });
   await page.getByRole("link", { name: /Brainstorms/ }).first().click();
   await expect(page).toHaveURL(/\/ask\?tab=brainstorm/);
 
   await page.getByRole("tab", { name: "Questions" }).click();
+  await expect(page.getByRole("heading", { name: "Ask your page anything" })).toBeVisible({ timeout: 30_000 });
   await say(page, "Meri last reel kyun nahi chali?");
   await expect(page.getByText("Understood as")).toBeVisible({ timeout: 30_000 });
   await page.getByRole("link", { name: /Questions/ }).first().click();

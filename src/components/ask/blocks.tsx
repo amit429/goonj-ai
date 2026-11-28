@@ -50,7 +50,7 @@ function ConfirmCard({ block }: { block: Extract<Block, { type: "confirm" }> }) 
         </div>
       ) : (
         <p className="mt-3 flex items-center gap-1.5 text-sm font-medium text-ink/70">
-          {status === "yes" ? <><Check className="size-4 text-success" /> Saved</> : status === "no" ? "Discarded" : "Expired"}
+          {status === "yes" ? <><Check className="size-4 text-success" /> Saved</> : status === "no" ? "Discarded" : status === "replaced" ? "Replaced by a newer confirmation" : "Expired"}
         </p>
       )}
     </div>

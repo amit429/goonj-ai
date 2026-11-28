@@ -446,7 +446,7 @@ export async function answerTurn(args: {
 export function decisionBlocks(result: Awaited<ReturnType<typeof decidePendingAction>>): Block[] {
   if (result.ok && result.decision === "yes" && result.kind === "items") {
     return [
-      { type: "notice", tone: "success", title: "Saved to your Ideas board", text: result.title },
+      { type: "notice", tone: result.created ? "success" : "info", title: result.created ? "Saved to your Ideas board" : "Already saved", text: result.title },
       { type: "followups", items: ["Meri last reel kyun nahi chali?", "Kab post karun?"] },
     ];
   }
