@@ -75,3 +75,24 @@ export function toPlan(m: ModelPlan): AskPlan {
       return { kind: "help" };
   }
 }
+
+/** Which Ask tab the user was on when they spoke. */
+export type AskMode = "ask" | "dump" | "brainstorm";
+
+/** A ramble this long is a brain dump, whatever words it happens to contain. */
+export const DUMP_MIN_WORDS = 60;
+
+/**
+ * Final say on routing, after the router has planned. The tab you are on is
+ * a promise about what you're doing: on Brain dumps or Brainstorms, a new
+ * thread is that kind of thread. Confirmations (yes/no) are never overridden.
+ * Independently, a long ramble is never answered with "coming soon" or a
+ * clarifying question; it's sorted as a brain dump.
+ */
+export function applyMode(plan: AskPlan, opts: { mode?: AskMode; isNewThread: boolean; text: string }): AskPlan {
+  if (plan.kind === "confirm") return plan;
+  if (opts.isNewThread && (opts.mode === "dump" || opts.mode === "brainstorm")) return { kind: opts.mode };
+  const words = opts.text.trim().split(/\s+/).length;
+  if (words >= DUMP_MIN_WORDS && (plan.kind === "not_yet" || plan.kind === "clarify" || plan.kind === "help")) return { kind: "dump" };
+  return plan;
+}

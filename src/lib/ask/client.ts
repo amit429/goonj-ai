@@ -2,7 +2,7 @@ import type { AskEvent } from "./blocks";
 
 /** Reads POST /api/ask's server-sent events and calls `onEvent` for each. */
 export async function streamAsk(
-  body: { text: string; threadId?: string; meta?: unknown },
+  body: { text: string; threadId?: string; meta?: unknown; mode?: string },
   onEvent: (e: AskEvent) => void,
   signal?: AbortSignal,
 ): Promise<void> {

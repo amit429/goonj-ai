@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { UserMeta } from "@/lib/ask/blocks";
+import { applyMode } from "@/lib/ask/plan";
 import { MAX_SPOKEN_CHARS } from "@/lib/voice/limits";
 import { answerTurn } from "@/server/ask/answer";
 import { loadAskContext } from "@/server/ask/context";
@@ -21,6 +22,8 @@ export const maxDuration = 60;
 const bodySchema = z.object({
   text: z.string().trim().min(1).max(MAX_SPOKEN_CHARS),
   threadId: z.string().uuid().optional(),
+  /** The Ask tab the user was on (Questions / Brain dumps / Brainstorms). */
+  mode: z.enum(["ask", "dump", "brainstorm"]).optional(),
   meta: z
     .object({
       via: z.enum(["voice", "typed"]),
@@ -50,6 +53,7 @@ export async function POST(request: Request) {
 
   let thread = parsed.data.threadId ? await ownedThread(user.id, parsed.data.threadId) : null;
   if (parsed.data.threadId && !thread) return apiError(404, "THREAD_NOT_FOUND", "That thread doesn't exist.");
+  const isNewThread = !thread;
   thread ??= await createThread(user.id, text);
   const threadId = thread.id;
   const threadKind = thread.kind;
@@ -75,7 +79,8 @@ export async function POST(request: Request) {
         });
         const by = planned.by;
         // A brainstorm stays a conversation; only a yes/no leaves it.
-        const plan = threadKind === "brainstorm" && planned.plan.kind !== "confirm" ? ({ kind: "brainstorm" } as const) : planned.plan;
+        const routed = threadKind === "brainstorm" && planned.plan.kind !== "confirm" ? ({ kind: "brainstorm" } as const) : planned.plan;
+        const plan = applyMode(routed, { mode: parsed.data.mode, isNewThread, text });
         if (plan.kind === "dump") await setThreadKind(threadId, "dump");
         if (plan.kind === "brainstorm") await setThreadKind(threadId, "brainstorm");
 

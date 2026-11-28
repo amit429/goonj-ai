@@ -171,3 +171,25 @@ describe("brain dumps and brainstorms", () => {
     expect(out.research.length).toBe(1);
   });
 });
+
+describe("routing by tab and length", () => {
+  const long = "Main ek nayi series soch raha hoon jisme main viral cheezein try karunga. ".repeat(10);
+  it("a new thread on the Brain dumps or Brainstorms tab is that kind of thread", async () => {
+    const { applyMode } = await import("@/lib/ask/plan");
+    const misread = { kind: "not_yet", area: "ideas" } as const;
+    expect(applyMode(misread, { mode: "dump", isNewThread: true, text: "kuch ideas" })).toEqual({ kind: "dump" });
+    expect(applyMode(misread, { mode: "brainstorm", isNewThread: true, text: "kuch ideas" })).toEqual({ kind: "brainstorm" });
+  });
+  it("never overrides a yes/no, or a thread that already exists", async () => {
+    const { applyMode } = await import("@/lib/ask/plan");
+    expect(applyMode({ kind: "confirm", decision: "yes" }, { mode: "dump", isNewThread: true, text: "haan" })).toEqual({ kind: "confirm", decision: "yes" });
+    expect(applyMode({ kind: "preset", preset: "best_time" }, { mode: "dump", isNewThread: false, text: "Kab post karun?" })).toEqual({ kind: "preset", preset: "best_time" });
+  });
+  it("a long ramble is a dump even when it mentions 'ideas'", async () => {
+    const { applyMode } = await import("@/lib/ask/plan");
+    expect(applyMode({ kind: "not_yet", area: "ideas" }, { isNewThread: true, text: long })).toEqual({ kind: "dump" });
+    expect(applyMode({ kind: "clarify", question: "?" }, { isNewThread: true, text: long })).toEqual({ kind: "dump" });
+    // …but a short question keeps its answer.
+    expect(applyMode({ kind: "not_yet", area: "ideas" }, { isNewThread: true, text: "ideas bana do" })).toEqual({ kind: "not_yet", area: "ideas" });
+  });
+});

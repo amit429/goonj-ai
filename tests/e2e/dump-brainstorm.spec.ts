@@ -78,3 +78,15 @@ test("brainstorm asks one question, then offers angles to keep and turn into ide
   await page.getByRole("button", { name: "Yes, save" }).click();
   await expect(page.getByText("Saved to your Ideas board").first()).toBeVisible();
 });
+
+test("what you say on the Brain dumps tab is a brain dump, even if the words look like another request", async ({ page }) => {
+  test.setTimeout(60_000);
+  await openAsk(page);
+  await page.getByRole("tab", { name: "Brain dumps" }).click();
+  await expect(page.getByRole("heading", { name: "Dump it all out loud" })).toBeVisible();
+  // "ideas for …" alone would be answered with "coming soon" on the Questions tab.
+  await say(page, "Give me ideas for December. Goa series under 5K. Zostel ko reply karna hai is hafte.");
+  await expect(page.getByText("Summary")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/is coming soon/)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Brain dumps/ }).or(page.getByText("Brain dumps").first())).toBeVisible();
+});

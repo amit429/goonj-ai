@@ -59,7 +59,10 @@ export function AskProvider({ children }: { children: React.ReactNode }) {
       setLive({ threadId: tid ?? null, text, meta, blocks: [], status: "Understanding your question", sources: null, messageId: null, error: null });
       if (!pathRef.current.startsWith("/ask")) router.push(tid ? `/ask/${tid}` : "/ask");
       const patch = (fn: (t: LiveTurn) => LiveTurn) => setLive((t) => (t ? fn(t) : t));
-      void streamAsk({ text, meta, threadId: tid }, (e) => {
+      // On the Ask page, the tab in the URL says what the user is doing.
+      const tab = new URLSearchParams(window.location.search).get("tab");
+      const mode = pathRef.current === "/ask" && (tab === "dump" || tab === "brainstorm") ? tab : undefined;
+      void streamAsk({ text, meta, threadId: tid, mode }, (e) => {
         switch (e.event) {
           case "thread":
             threadRef.current = e.data.id;
