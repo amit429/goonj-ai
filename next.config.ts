@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
     },
   },
   poweredByHeader: false,
+  // The floating dev badge covers bottom-anchored buttons on phone layouts.
+  devIndicators: false,
 };
 
 export default nextConfig;
