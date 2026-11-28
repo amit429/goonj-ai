@@ -36,6 +36,9 @@ model User {
   threads  Thread[]
   pending  PendingAction[]
   trackers Tracker[]
+  ideas    Idea[]
+  plans    Plan[]
+  todos    Todo[]
 
   @@map("users")
 }
@@ -335,4 +338,63 @@ model Tracker {
 
   @@index([userId])
   @@map("trackers")
+}
+
+// ─── Saved from brain dumps and brainstorms ─────────────────────────────────
+
+enum IdeaStatus {
+  idea
+  scripting
+  ready
+  posted
+}
+
+model Idea {
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String     @map("user_id") @db.Uuid
+  threadId  String?    @map("thread_id") @db.Uuid
+  title     String
+  hook      String     @default("")
+  format    String     @default("")
+  pillar    String     @default("")
+  why       String     @default("")
+  /// Where it came from: "dump", "brainstorm" or "voice".
+  origin    String     @default("dump")
+  status    IdeaStatus @default(idea)
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@map("ideas")
+}
+
+model Plan {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  threadId  String?  @map("thread_id") @db.Uuid
+  goal      String
+  steps     Json     @default("[]")
+  timeframe String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("plans")
+}
+
+model Todo {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  threadId  String?  @map("thread_id") @db.Uuid
+  text      String
+  due       String?
+  done      Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, done])
+  @@map("todos")
 }
