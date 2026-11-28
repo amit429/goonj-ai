@@ -104,8 +104,16 @@ test.describe("Link Lab", () => {
       }
       await expect(page.getByText(/Their hook lands|Hook lands at/).first()).toBeVisible();
 
-      // Comments filter by mood.
+      // Comments: the sample is 30; more can be read, with the cost shown first (free on sample data).
       await page.getByRole("tab", { name: /^Comments/ }).click();
+      await expect(page.getByText(/Read 30 of/)).toBeVisible();
+      await page.getByRole("button", { name: "Read more comments" }).click();
+      await expect(page.getByText("free · sample data").first()).toBeVisible();
+      await page.getByRole("button", { name: /^Read 100/ }).click();
+      await expect(page.getByRole("status").filter({ hasText: "Read 100 comments." })).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText(/Read 100 of/)).toBeVisible();
+
+      // Comments filter by mood.
       await page.getByRole("button", { name: /^Doubts\s*\d+ ·/ }).click();
       await expect(page.getByText(/shown/)).toBeVisible();
       await page.getByRole("button", { name: "Clear filters" }).click();

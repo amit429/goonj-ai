@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCommentsRead, classifyMood, ruleLabel, ruleTheme } from "@/lib/linklab/comments";
+import { buildCommentsRead, classifyMood, commentRequests, ruleLabel, ruleTheme } from "@/lib/linklab/comments";
 import { borrowFromCompare, compareWithMine, perThousand, reelMetrics, type MyReel } from "@/lib/linklab/metrics";
 import { DEFAULT_POINTS, parsePointsRules } from "@/lib/linklab/points";
 import type { MediaSnap, UsualSnap } from "@/lib/linklab/types";
@@ -67,6 +67,16 @@ describe("reading comments", () => {
     expect(read.mood.question).toBe(2);
     expect(read.themes[0]).toMatchObject({ label: "Wants the details", count: 2, example: "itinerary dena bhai" }); // most-liked example
     expect(read.asks[0].text).toBe("itinerary dena bhai");
+  });
+});
+
+describe("what reading more comments costs", () => {
+  it("counts only the new pages, since the ones already read are cached (15 comments per request)", () => {
+    expect(commentRequests(30, 0)).toBe(2);
+    expect(commentRequests(30, 30)).toBe(0);
+    expect(commentRequests(100, 30)).toBe(5); // pages 3 to 7
+    expect(commentRequests(300, 30)).toBe(18);
+    expect(commentRequests(1300, 0)).toBe(87); // why reading everything on a 1.3K-comment reel isn't offered by default
   });
 });
 

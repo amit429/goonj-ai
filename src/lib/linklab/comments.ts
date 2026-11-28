@@ -62,4 +62,16 @@ export function buildCommentsRead(rows: CommentRow[], total: number, by: "gemini
   return { read: rows.length, total: Math.max(total, rows.length), mood, themes, asks, rows, by };
 }
 
+/** How many comments a report can read: the default, and the bigger samples offered afterwards. */
+export const COMMENT_SIZES = [30, 100, 300] as const;
+export const COMMENTS_PER_REQUEST = 15;
+
+/**
+ * HikerAPI returns 15 comments per request, and pages already read are cached.
+ * So reading up to `limit` when `already` are in hand costs only the new pages.
+ */
+export function commentRequests(limit: number, already: number): number {
+  return Math.max(0, Math.ceil(limit / COMMENTS_PER_REQUEST) - Math.ceil(already / COMMENTS_PER_REQUEST));
+}
+
 export const pct = (n: number, of: number) => (of > 0 ? Math.round((n / of) * 100) : 0);

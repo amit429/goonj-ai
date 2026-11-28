@@ -22,7 +22,7 @@ export async function readComments(raw: RawComment[], total: number): Promise<Co
   if (!aiAvailable() || raw.length === 0) return buildCommentsRead(rules, total, "rules");
   try {
     const list = raw.map((c, i) => `${i}: ${c.text.replace(/\s+/g, " ").slice(0, 220)}`).join("\n");
-    const r = await generateJson({ tier: "smart", schema: labelSchema, system: SYSTEM, prompt: `Comments:\n${list}`, timeoutMs: 40_000 });
+    const r = await generateJson({ tier: "smart", schema: labelSchema, system: SYSTEM, prompt: `Comments:\n${list}`, timeoutMs: raw.length > 100 ? 90_000 : 40_000 });
     const mood = new Map(r.labels.filter((l) => l.id >= 0 && l.id < raw.length).map((l) => [l.id, l.mood]));
     const theme = new Map<number, string>();
     for (const t of r.themes) for (const id of t.ids) if (id >= 0 && id < raw.length && !theme.has(id)) theme.set(id, t.label.trim().slice(0, 40));

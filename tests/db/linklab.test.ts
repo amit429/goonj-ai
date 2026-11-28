@@ -158,6 +158,33 @@ describe("when a part fails", () => {
   }, 120_000);
 });
 
+describe("reading more comments", () => {
+  it("reads the size the creator chose, but never more than the post has", async () => {
+    const parsed = parseInstagramLink(sampleExampleLinks()[0].url);
+    if (!parsed.ok || parsed.kind !== "post") throw new Error("bad link");
+    const row = await db.linkReport.create({ data: { userId, url: parsed.canonical, kind: "reel", shortcode: parsed.shortcode, source: "sample", points: ["comment_mood"] } });
+    await runStage(userId, row.id, "media");
+    const media = (await db.linkReport.findUniqueOrThrow({ where: { id: row.id } })).media as { comments: number };
+    const spy = vi.spyOn(SampleProvider.prototype, "listComments");
+
+    await runStage(userId, row.id, "comments");
+    expect(spy.mock.calls[0][1]).toEqual({ limit: 30 });
+
+    await db.linkReport.update({ where: { id: row.id }, data: { work: { commentLimit: 300 } } });
+    await db.$executeRaw`UPDATE link_reports SET stages = stages || '{"comments":{"state":"pending"}}'::jsonb WHERE id = ${row.id}::uuid`;
+    const r = await runStage(userId, row.id, "comments");
+    expect(spy.mock.calls[1][1]).toEqual({ limit: Math.min(300, media.comments) });
+    expect(r!.comments!.read).toBe(Math.min(300, media.comments));
+
+    // A post with fewer comments than the sample asked for reads them all, not more.
+    await db.linkReport.update({ where: { id: row.id }, data: { work: { commentLimit: 100 }, media: { ...(await db.linkReport.findUniqueOrThrow({ where: { id: row.id } })).media as object, comments: 12 } } });
+    await db.$executeRaw`UPDATE link_reports SET stages = stages || '{"comments":{"state":"pending"}}'::jsonb WHERE id = ${row.id}::uuid`;
+    await runStage(userId, row.id, "comments");
+    expect(spy.mock.calls[2][1]).toEqual({ limit: 12 });
+    spy.mockRestore();
+  }, 120_000);
+});
+
 describe("the call log", () => {
   it("records a call with the user, report and stage it belonged to, and nothing secret", async () => {
     const row = await db.linkReport.create({ data: { userId, url: "https://www.instagram.com/reel/AAAAAAAAAAA/", kind: "reel", source: "sample", points: [] } });

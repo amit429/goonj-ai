@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Copy } from "lucide-react";
 import { toast } from "sonner";
 import { formatCompact } from "@/lib/format";
-import { pct } from "@/lib/linklab/comments";
+import { COMMENT_SIZES, commentRequests, pct } from "@/lib/linklab/comments";
 import { MOODS, type Mood, type ReportData } from "@/lib/linklab/types";
 import { Donut, Meter } from "@/components/linklab/charts";
 import { Card, Missing } from "@/components/linklab/tabs/shared";
@@ -14,10 +14,11 @@ const COLORS: Record<Mood, string> = { positive: "#6e56cf", question: "#8bb300",
 const LABELS: Record<Mood, string> = { positive: "Positive", question: "Asking for something", negative: "Doubts", other: "Other" };
 const PILL: Record<Mood, string> = { positive: "bg-violet-soft text-violet", question: "bg-lime-soft text-[#3f5a00]", negative: "bg-orange-soft text-[#b4600f]", other: "bg-muted text-muted-foreground" };
 
-export function CommentsTab({ report, onIdeas, ideasBusy }: { report: ReportData; onIdeas: () => void; ideasBusy: boolean }) {
+export function CommentsTab({ report, onIdeas, ideasBusy, onMore, moreBusy }: { report: ReportData; onIdeas: () => void; ideasBusy: boolean; onMore: (limit: number) => void; moreBusy: boolean }) {
   const c = report.comments;
   const [mood, setMood] = useState<Mood | "all">("all");
   const [theme, setTheme] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
 
   if (report.kind === "profile") {
     return <Card title="Comments are read one reel at a time"><p className="text-sm text-muted-foreground">Open any reel from the Metrics tab to read its comments and what people ask for.</p></Card>;
@@ -38,7 +39,28 @@ export function CommentsTab({ report, onIdeas, ideasBusy }: { report: ReportData
               </button></li>
             ))}
           </ul>
-          <p className="mt-3 text-xs text-muted-foreground">Read {c.read} of {formatCompact(c.total)} comments: a sample, not all of them.</p>
+          <p className="mt-3 text-xs text-muted-foreground">Read {c.read} of {formatCompact(c.total)} comments: a sample, in Instagram’s own order (the most prominent first), not all of them.</p>
+          {c.total > c.read && (
+            <div className="mt-2">
+              {!choosing ? (
+                <button onClick={() => setChoosing(true)} disabled={moreBusy} className="text-sm font-semibold text-violet hover:underline disabled:opacity-60">{moreBusy ? "Reading more…" : "Read more comments"}</button>
+              ) : (
+                <div role="group" aria-label="How many comments to read" className="space-y-1.5">
+                  {COMMENT_SIZES.filter((n) => n > c.read).map((n) => {
+                    const target = Math.min(n, c.total);
+                    const cost = commentRequests(target, c.read);
+                    return (
+                      <button key={n} onClick={() => { setChoosing(false); onMore(n); }} className="flex w-full items-center justify-between rounded-lg border border-border px-3 py-2 text-left text-sm hover:border-ink">
+                        <span className="font-medium text-ink">Read {formatCompact(target)}{target < n ? " (all)" : ""}</span>
+                        <span className="text-xs text-muted-foreground">{report.source === "sample" ? "free · sample data" : `about ${cost} more HikerAPI request${cost === 1 ? "" : "s"}`}</span>
+                      </button>
+                    );
+                  })}
+                  <button onClick={() => setChoosing(false)} className="text-xs text-muted-foreground hover:text-ink">Cancel</button>
+                </div>
+              )}
+            </div>
+          )}
         </Card>
 
         <Card title="What they talk about" aside="tap a theme to filter">

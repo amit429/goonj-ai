@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Bookmark, BookmarkCheck, Check, ChevronLeft, Circle, Loader2, Minus, X } from "lucide-react";
 import { toast } from "sonner";
-import { hookInMyStyle, measureNextHook, refreshCompare, reportToIdeas, retryReportStage, runReportCommand, runReportStage, scriptFromReport, setReportPoints, startReport, toggleSaved, trackOwner } from "@/actions/linklab";
+import { hookInMyStyle, measureNextHook, refreshCompare, reportToIdeas, readMoreComments, retryReportStage, runReportCommand, runReportStage, scriptFromReport, setReportPoints, startReport, toggleSaved, trackOwner } from "@/actions/linklab";
 import { LinkBar } from "@/components/linklab/link-bar";
 import { CommentsTab } from "@/components/linklab/tabs/comments";
 import { CompareTab, type Me } from "@/components/linklab/tabs/compare";
@@ -156,6 +156,10 @@ export function ReportView({ initial, tab, me }: { initial: ReportData; tab: Rep
     const r = await retryReportStage(report.id, stage);
     if (r.ok) setReport((prev) => ({ ...prev, ...r.report })); else setNote({ text: r.error, bad: true });
   });
+  const moreComments = (limit: number) => withBusy("more", async () => {
+    const r = await readMoreComments(report.id, limit);
+    if (r.ok) { setReport((prev) => ({ ...prev, ...r.report })); setNote({ text: `Read ${r.report.comments?.read ?? limit} comments.` }); } else setNote({ text: r.error, bad: true });
+  });
   const makeIdeas = () => withBusy("ideas", async () => {
     const r = await reportToIdeas(report.id);
     setNote(r.ok ? { text: `Saved ${r.ideas.length} idea${r.ideas.length === 1 ? "" : "s"} to your board: ${r.ideas.map((i) => `“${i.title}”`).join(", ")}`, links: [{ href: "/ideas", label: "Open the board" }] } : { text: r.error, bad: true });
@@ -294,7 +298,7 @@ export function ReportView({ initial, tab, me }: { initial: ReportData; tab: Rep
               ))}
             </nav>
             <div key={tab} className="mt-3 animate-in fade-in slide-in-from-bottom-2 duration-300">
-              {!ready ? <Progress report={report} /> : tab === "summary" ? <SummaryTab report={report} /> : tab === "metrics" ? <MetricsTab report={report} /> : tab === "comments" ? <CommentsTab report={report} onIdeas={() => void makeIdeas()} ideasBusy={busy === "ideas"} /> : tab === "hook" ? <HookTab report={report} styleHooks={styleHooks} onStyle={() => void makeStyle()} styleBusy={busy === "style"} onScript={() => void makeScript()} scriptBusy={busy === "script"} /> : <CompareTab report={report} me={me} onMeasure={() => void measureHooks()} measure={measure} onIdeas={() => void makeIdeas()} ideasBusy={busy === "ideas"} />}
+              {!ready ? <Progress report={report} /> : tab === "summary" ? <SummaryTab report={report} /> : tab === "metrics" ? <MetricsTab report={report} /> : tab === "comments" ? <CommentsTab report={report} onIdeas={() => void makeIdeas()} ideasBusy={busy === "ideas"} onMore={(n) => void moreComments(n)} moreBusy={busy === "more"} /> : tab === "hook" ? <HookTab report={report} styleHooks={styleHooks} onStyle={() => void makeStyle()} styleBusy={busy === "style"} onScript={() => void makeScript()} scriptBusy={busy === "script"} /> : <CompareTab report={report} me={me} onMeasure={() => void measureHooks()} measure={measure} onIdeas={() => void makeIdeas()} ideasBusy={busy === "ideas"} />}
             </div>
           </div>
         </div>

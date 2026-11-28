@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { type ParsedLink, parseInstagramLink } from "@/lib/linklab/url";
+import { COMMENT_SIZES } from "@/lib/linklab/comments";
 import { type PointId, DEFAULT_POINTS, isPoint } from "@/lib/linklab/points";
 import { parseReportCommand, type ReportCommand } from "@/lib/linklab/commands";
 import { describeProviderError, ProviderError } from "@/lib/instagram/types";
@@ -270,6 +271,29 @@ export async function retryReportStage(reportId: string, stage: "owner" | "comme
     await setStage(id, dependent, "pending");
     await runStage(user.id, id, dependent);
   }
+  const report = await getReport(user.id, id);
+  return report ? { ok: true, report } : fail("That report is gone.");
+}
+
+/**
+ * Read more of the comments than the first 30. The pages already read are
+ * cached, so only the new pages are requested (15 comments each); the page
+ * shows that cost before this is called.
+ */
+export async function readMoreComments(reportId: string, limit: number): Promise<{ ok: true; report: ReportData } | Fail> {
+  const user = await getCurrentUser();
+  if (!user) return fail("Sign in again.");
+  const size = z.number().refine((n) => (COMMENT_SIZES as readonly number[]).includes(n) && n > COMMENT_SIZES[0]).safeParse(limit);
+  if (!size.success) return fail("Pick 100 or 300 comments.");
+  const id = z.string().uuid().parse(reportId);
+  const before = await db.linkReport.findFirst({ where: { id, userId: user.id }, select: { work: true } });
+  if (!before) return fail("That report is gone.");
+  await patchReport(id, { work: { ...((before.work as object | null) ?? {}), commentLimit: size.data } as never });
+  await setStage(id, "comments", "pending");
+  await runStage(user.id, id, "comments");
+  // The short answer quotes the comment mood, so it is rewritten.
+  await setStage(id, "summary", "pending");
+  await runStage(user.id, id, "summary");
   const report = await getReport(user.id, id);
   return report ? { ok: true, report } : fail("That report is gone.");
 }

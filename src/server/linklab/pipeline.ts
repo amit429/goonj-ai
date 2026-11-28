@@ -82,7 +82,9 @@ async function stageComments(row: Row): Promise<string | undefined> {
   if (media.comments === 0) return "This post has no comments yet.";
   const p = provider(row);
   if (!p.listComments) return "This source can't read comments.";
-  const { comments } = await p.listComments({ shortcode: media.shortcode, igMediaId: media.igMediaId }, { limit: COMMENTS_TO_READ });
+  // The default sample, or the bigger one the creator asked for; never more than the post has.
+  const wanted = (row.work as { commentLimit?: number } | null)?.commentLimit ?? COMMENTS_TO_READ;
+  const { comments } = await p.listComments({ shortcode: media.shortcode, igMediaId: media.igMediaId }, { limit: Math.min(wanted, media.comments) });
   if (comments.length === 0) return "Instagram returned no comments for this post.";
   const read: CommentsRead = await readComments(comments.map((c) => ({ user: c.user, text: c.text, likes: c.likes })), media.comments);
   await patchReport(row.id, { comments: asJson(read) });
