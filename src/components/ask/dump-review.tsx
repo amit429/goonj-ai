@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { Check, Clock, Loader2, Search } from "lucide-react";
+import { Check, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { proposeSaveItems } from "@/actions/ask";
 import { Button } from "@/components/ui/button";
@@ -174,9 +175,9 @@ export function DumpReview({ block, messageId }: { block: Dump; messageId: strin
             {block.research.map((r) => (
               <div key={r} className="rounded-xl bg-lime-soft/70 p-3 text-[15px] text-ink">
                 {r}
-                <span className="mt-1 flex items-center gap-1.5 text-sm text-ink/60">
-                  <Search className="size-3.5" /> <Clock className="size-3.5" /> Runs in Web research once it&rsquo;s ready
-                </span>
+                <Link href={`/research?ask=${encodeURIComponent(r)}`} className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-violet hover:underline">
+                  <Search className="size-3.5" /> Research this
+                </Link>
               </div>
             ))}
           </div>

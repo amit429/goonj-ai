@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Check, Clock, Info, Loader2 } from "lucide-react";
@@ -157,7 +158,7 @@ export function BlockView({ block, onAsk, messageId = null }: { block: Block; on
       return (
         <div className={cn("flex gap-3 rounded-xl p-4", block.tone === "soon" ? "bg-orange-soft" : block.tone === "success" ? "bg-success-soft" : "bg-muted")}>
           {block.tone === "soon" ? <Clock className="mt-0.5 size-5 text-[#b4600f]" /> : block.tone === "success" ? <Check className="mt-0.5 size-5 text-success" /> : <Info className="mt-0.5 size-5" />}
-          <div><p className="font-semibold text-ink">{block.title}</p><p className="mt-0.5 text-sm text-ink/80">{block.text}</p></div>
+          <div><p className="font-semibold text-ink">{block.title}</p><p className="mt-0.5 text-sm text-ink/80">{block.text}</p>{block.action && <Link href={block.action.href} className="mt-2 inline-block rounded-lg bg-ink px-3.5 py-1.5 text-sm font-semibold text-white">{block.action.label}</Link>}</div>
         </div>
       );
   }

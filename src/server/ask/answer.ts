@@ -419,6 +419,16 @@ export async function answerTurn(args: {
 
     case "not_yet": {
       const copy = NOT_YET_COPY[plan.area];
+      // Market and niche questions are answered in Web research now: hand the question over.
+      if (plan.area === "web_research" || plan.area === "niche") {
+        return {
+          blocks: [
+            { type: "understood", intent: "Research question", chips: [] },
+            { type: "notice", tone: "info", title: "This is a research question", text: "Web research answers it, with sources and real Instagram numbers where they help.", action: { label: "Research this", href: `/research?ask=${encodeURIComponent(text.slice(0, 1500))}` } },
+          ],
+          meta: { intent: "research" },
+        };
+      }
       return {
         blocks: [
           { type: "understood", intent: copy.label, chips: [] },

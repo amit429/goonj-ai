@@ -44,7 +44,7 @@ export type Block =
   | { type: "note"; text: string }
   | { type: "followups"; items: string[] }
   | { type: "confirm"; actionId: string; title: string; summary: string; status: "pending" | "yes" | "no" | "expired" | "replaced"; yesLabel?: string }
-  | { type: "notice"; tone: "info" | "success" | "soon"; title: string; text: string };
+  | { type: "notice"; tone: "info" | "success" | "soon"; title: string; text: string; action?: { label: string; href: string } };
 
 /** "In this answer" (right panel on desktop). */
 export type AnswerSources = {
