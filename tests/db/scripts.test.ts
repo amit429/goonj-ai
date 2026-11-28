@@ -2,7 +2,7 @@ import "dotenv/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ruleScript } from "@/lib/ideas/rule-script";
 import { db } from "@/server/db";
-import { applyEdit } from "@/server/ideas/script-writer";
+import { applyEdit } from "@/lib/ideas/edit";
 import { getScriptView, restoreVersion, saveEdit, saveScript } from "@/server/ideas/scripts";
 
 /** Script versions: every change is recorded, restoring never rewrites history, one script per idea. */
