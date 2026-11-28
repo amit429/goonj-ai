@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1.7
 # Goonj — multi-stage build on Node 22.
 #   deps      install dependencies once (cached on the lockfile)
 #   migrator  runs migrations + seed (used by the `migrate` compose service)
