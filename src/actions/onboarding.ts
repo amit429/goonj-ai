@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { handleError, parseHandle } from "@/lib/instagram/handle";
+import { MAX_SPOKEN_CHARS } from "@/lib/voice/limits";
 import { describeProviderError, ProviderError, type IgProfile } from "@/lib/instagram/types";
 import {
   goalsSchema,
@@ -191,7 +192,7 @@ export async function finishReadProfile(): Promise<void> {
 
 export async function nichesFromVoice(text: string): Promise<Result<{ niches: NicheChoice[]; pillars: string[] }>> {
   await userOrRedirect();
-  const result = await nichesFromSpeech(z.string().max(2000).parse(text));
+  const result = await nichesFromSpeech(z.string().max(MAX_SPOKEN_CHARS).parse(text));
   if (!result.niches.length && !result.pillars.length) {
     return { ok: false, error: "Couldn't match a niche in that. Try naming the topics you make." };
   }
@@ -227,7 +228,7 @@ export async function goalsFromVoice(
   text: string,
 ): Promise<Result<{ goals: Partial<Goals>; cleaned: string; filled: number }>> {
   await userOrRedirect();
-  const { goals, cleaned } = await goalsFromSpeech(z.string().max(2000).parse(text));
+  const { goals, cleaned } = await goalsFromSpeech(z.string().max(MAX_SPOKEN_CHARS).parse(text));
   const filled = countFilled(goals);
   if (!filled) return { ok: false, error: "Couldn't pick out any answers from that. Try tapping instead." };
   return { ok: true, goals, cleaned, filled };

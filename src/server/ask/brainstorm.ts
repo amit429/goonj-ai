@@ -109,7 +109,7 @@ export async function answerBrainstorm(args: { text: string; ctx: AskContext; th
       `Creator pillars: ${ctx.pillars.join("; ") || "not set"} | Niches: ${ctx.niches.join(", ") || "not set"}`,
       `Facts (computed from their page; pick by id):\n${facts.map((f) => `${f.id}: ${f.label} = ${f.value} (${f.sub})`).join("\n")}`,
       kept.length ? `Angles already kept: ${kept.map((k) => k.title).join("; ")}` : "No angles kept yet.",
-      `Conversation so far:\n${turns.slice(-8).map((t) => `${t.role === "user" ? "Creator" : "Goonj"}: ${t.text.slice(0, 400)}`).join("\n")}`,
+      `Conversation so far:\n${turns.slice(-8).map((t) => `${t.role === "user" ? "Creator" : "Goonj"}: ${t.text.slice(0, 4000)}`).join("\n")}`,
       `Creator now says: "${text.replace(/"/g, "'")}"`,
     ].join("\n\n");
     r = await generateJson({ tier: "smart", schema: replySchema, system: SYSTEM, prompt, timeoutMs: 40_000 });

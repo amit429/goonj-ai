@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { UserMeta } from "@/lib/ask/blocks";
+import { MAX_SPOKEN_CHARS } from "@/lib/voice/limits";
 import { answerTurn } from "@/server/ask/answer";
 import { loadAskContext } from "@/server/ask/context";
 import { planAsk } from "@/server/ask/router";
@@ -18,12 +19,12 @@ import { getCurrentUser } from "@/server/session";
 export const maxDuration = 60;
 
 const bodySchema = z.object({
-  text: z.string().trim().min(1).max(2000),
+  text: z.string().trim().min(1).max(MAX_SPOKEN_CHARS),
   threadId: z.string().uuid().optional(),
   meta: z
     .object({
       via: z.enum(["voice", "typed"]),
-      raw: z.string().max(4000).optional(),
+      raw: z.string().max(MAX_SPOKEN_CHARS).optional(),
       durationS: z.number().min(0).max(600).optional(),
       language: z.string().max(20).optional(),
       fillersRemoved: z.number().int().min(0).optional(),
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
   if (!user) return apiError(401, "UNAUTHENTICATED", "Sign in to ask.");
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return apiError(400, "BAD_REQUEST", "Send { text } with 1–2000 characters.");
+  if (!parsed.success) return apiError(400, "BAD_REQUEST", "Say or type something first. (If you pasted something enormous, split it into two.)");
   const { text, meta = { via: "typed" } satisfies UserMeta } = parsed.data;
 
   const ctx = await loadAskContext(user.id, user.preferredLang);
