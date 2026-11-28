@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useOptimistic, useState, useTransition } from "react";
+import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import { Loader2, Mic, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { createIdeaFromText, deleteIdea, moveIdea, runBoardCommand } from "@/actions/ideas";
 import { BoardArt, HooksArt, PlansArt, ScriptsArt, TodosArt } from "@/components/ideas/ideas-art";
-import { IdeaCardView } from "@/components/ideas/idea-card";
+import { DraggedCard, IdeaCardView, guardClicks, setGrabbing } from "@/components/ideas/idea-card";
 import { Empty, HooksList, PlansList, ScriptsList, TodosList } from "@/components/ideas/lists";
 import { startVoice, useRegisterVoiceTarget } from "@/components/voice/voice-target";
 import { IDEA_STATUSES, type IdeaStatus, STATUS_LABELS } from "@/lib/ideas/types";
@@ -41,7 +42,35 @@ export function IdeasView({ data, tab }: { data: BoardData; tab: IdeasTab }) {
   const [adding, setAdding] = useState<IdeaStatus | null>(null);
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
-  const dragging = useRef<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  // A few pixels of movement starts a drag (so clicks still open cards); touch needs a short press so scrolling still works.
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
+  );
+  const collide: CollisionDetection = (args) => {
+    const hit = pointerWithin(args);
+    return hit.length ? hit : rectIntersection(args);
+  };
+  const onDragStart = (e: DragStartEvent) => {
+    setActiveId(String(e.active.id));
+    setGrabbing(true);
+  };
+  const endDrag = () => {
+    setActiveId(null);
+    setGrabbing(false);
+    guardClicks();
+  };
+  const onDragEnd = (e: DragEndEvent) => {
+    const id = String(e.active.id);
+    const to = e.over?.id as IdeaStatus | undefined;
+    endDrag();
+    const from = ideas.find((i) => i.id === id)?.status;
+    if (to && from && to !== from) {
+      move(id, to);
+      setHighlight([id]);
+    }
+  };
   useEffect(() => {
     if (!highlight.length) return;
     const t = setTimeout(() => setHighlight([]), 4000);
@@ -107,7 +136,7 @@ export function IdeasView({ data, tab }: { data: BoardData; tab: IdeasTab }) {
   const efforts = [...new Set(ideas.map((i) => i.effort).filter(Boolean))];
 
   return (
-    <div className="mx-auto max-w-[1400px] pb-56">
+    <div className="mx-auto max-w-[2200px] pb-56">
       <header className="sticky top-0 z-20 -mx-2 space-y-3 bg-canvas/95 px-2 pb-3 pt-1 backdrop-blur">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -126,7 +155,7 @@ export function IdeasView({ data, tab }: { data: BoardData; tab: IdeasTab }) {
                 <option value="">Effort: Any</option>
                 {efforts.map((e) => <option key={e} value={e}>{e}</option>)}
               </select>
-              <button onClick={startVoice} className="inline-flex h-10 items-center gap-2 rounded-lg bg-lime px-4 text-sm font-semibold text-ink hover:bg-lime/85"><Mic className="size-4" />Speak an idea</button>
+              <button onClick={startVoice} className="inline-flex h-10 items-center gap-2 rounded-lg bg-ink px-4 text-sm font-semibold text-white hover:bg-ink/90"><Mic className="size-4 text-lime" />Speak an idea</button>
             </div>
           )}
         </div>
@@ -153,37 +182,39 @@ export function IdeasView({ data, tab }: { data: BoardData; tab: IdeasTab }) {
           ideas.length === 0 ? (
             <Empty art={<BoardArt />} title={meta.title} body={meta.subtitle} />
           ) : (
-            <div className="grid gap-4 2xl:grid-cols-[1fr_340px]">
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {IDEA_STATUSES.map((status) => {
-                  const col = shown.filter((i) => i.status === status);
-                  return (
-                    <section key={status} aria-label={`${STATUS_LABELS[status]} column`} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const id = e.dataTransfer.getData("text/plain") || dragging.current; dragging.current = null; if (id) move(id, status); }} className="min-h-40 rounded-2xl bg-muted/70 p-2.5">
-                      <div className="flex items-center justify-between px-1 pb-2">
-                        <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">{STATUS_LABELS[status]}<span className="rounded-full bg-white px-2 text-xs tabular-nums text-muted-foreground">{col.length}</span></h2>
-                        <button aria-label={`Add idea to ${STATUS_LABELS[status]}`} onClick={() => { setAdding(adding === status ? null : status); setDraft(""); }} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-white hover:text-ink"><Plus className="size-4" /></button>
-                      </div>
-                      <div className="space-y-2.5">
-                        {adding === status && (
-                          <form onSubmit={(e) => { e.preventDefault(); void addIdea(status); }} className="rounded-xl border border-ink bg-white p-2.5">
-                            <textarea autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} aria-label="New idea" placeholder="Describe the idea…" className="w-full resize-none text-sm outline-none" />
-                            <div className="mt-1 flex justify-end gap-2"><button type="button" onClick={() => setAdding(null)} className="text-xs text-muted-foreground">Cancel</button><button type="submit" disabled={draft.trim().length < 3 || saving} className="rounded-md bg-ink px-3 py-1 text-xs font-semibold text-white disabled:opacity-40">{saving ? "Adding…" : "Add"}</button></div>
-                          </form>
-                        )}
-                        {col.map((idea) => (
-                          <IdeaCardView key={idea.id} idea={idea} pillars={pillars} highlighted={highlight.includes(idea.id)} onMove={(s) => move(idea.id, s)} onDelete={() => remove(idea)} onDragStart={() => { dragging.current = idea.id; }} />
-                        ))}
-                        {col.length === 0 && adding !== status && <p className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-xs text-muted-foreground">{pillar || effort ? "Nothing here with this filter" : "Drop an idea here"}</p>}
-                      </div>
-                    </section>
-                  );
-                })}
+            <DndContext id="ideas-board" sensors={sensors} collisionDetection={collide} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={endDrag}>
+              <div className="grid gap-4 2xl:grid-cols-[1fr_360px]">
+                <div className="grid gap-3 sm:grid-cols-2 lg:h-[clamp(480px,calc(100dvh-250px),1100px)] lg:grid-cols-4">
+                  {IDEA_STATUSES.map((status) => (
+                    <Column
+                      key={status}
+                      status={status}
+                      count={shown.filter((i) => i.status === status).length}
+                      dragging={activeId !== null}
+                      onAdd={() => { setAdding(adding === status ? null : status); setDraft(""); }}
+                      filtered={!!(pillar || effort)}
+                      form={adding === status && (
+                        <form onSubmit={(e) => { e.preventDefault(); void addIdea(status); }} className="rounded-xl border border-ink bg-white p-2.5">
+                          <textarea autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} aria-label="New idea" placeholder="Describe the idea…" className="w-full resize-none text-sm outline-none" />
+                          <div className="mt-1 flex justify-end gap-2"><button type="button" onClick={() => setAdding(null)} className="text-xs text-muted-foreground">Cancel</button><button type="submit" disabled={draft.trim().length < 3 || saving} className="rounded-md bg-ink px-3 py-1 text-xs font-semibold text-white disabled:opacity-40">{saving ? "Adding…" : "Add"}</button></div>
+                        </form>
+                      )}
+                    >
+                      {shown.filter((i) => i.status === status).map((idea) => (
+                        <IdeaCardView key={idea.id} idea={idea} pillars={pillars} highlighted={highlight.includes(idea.id)} onMove={(s) => move(idea.id, s)} onDelete={() => remove(idea)} />
+                      ))}
+                    </Column>
+                  ))}
+                </div>
+                <aside className="grid gap-4 md:grid-cols-2 2xl:h-[clamp(480px,calc(100dvh-250px),1100px)] 2xl:grid-cols-1 2xl:content-start 2xl:overflow-y-auto">
+                  <section className="surface p-4"><h2 className="mb-3 font-semibold text-ink">Plans</h2>{data.plans.length ? <PlansList plans={data.plans.slice(0, 3)} compact /> : <p className="text-sm text-muted-foreground">Series and schedules from your brain dumps show up here.</p>}{data.plans.length > 3 && <Link href="/ideas?tab=plans" className="mt-3 block text-sm font-medium text-violet hover:underline">See all {data.plans.length} plans</Link>}</section>
+                  <section className="surface p-4"><h2 className="mb-3 font-semibold text-ink">To-dos</h2><TodosList todos={data.todos.slice(0, 8)} />{data.todos.length > 8 && <Link href="/ideas?tab=todos" className="mt-3 block text-sm font-medium text-[#b4600f] hover:underline">See all {data.todos.length}</Link>}</section>
+                </aside>
               </div>
-              <aside className="grid gap-4 md:grid-cols-2 2xl:grid-cols-1 2xl:content-start">
-                <section className="surface p-4"><h2 className="mb-3 font-semibold text-ink">Plans</h2>{data.plans.length ? <PlansList plans={data.plans.slice(0, 3)} compact /> : <p className="text-sm text-muted-foreground">Series and schedules from your brain dumps show up here.</p>}{data.plans.length > 3 && <Link href="/ideas?tab=plans" className="mt-3 block text-sm font-medium text-violet hover:underline">See all {data.plans.length} plans</Link>}</section>
-                <section className="surface p-4"><h2 className="mb-3 font-semibold text-ink">To-dos</h2><TodosList todos={data.todos.slice(0, 8)} />{data.todos.length > 8 && <Link href="/ideas?tab=todos" className="mt-3 block text-sm font-medium text-[#b4600f] hover:underline">See all {data.todos.length}</Link>}</section>
-              </aside>
-            </div>
+              <DragOverlay dropAnimation={{ duration: 200, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }}>
+                {activeId && ideas.find((i) => i.id === activeId) ? <DraggedCard idea={ideas.find((i) => i.id === activeId)!} pillars={pillars} /> : null}
+              </DragOverlay>
+            </DndContext>
           )
         )}
         {tab === "plans" && (data.plans.length ? <PlansList plans={data.plans} /> : <Empty art={<PlansArt />} title={meta.title} body={meta.subtitle} />)}
@@ -192,5 +223,36 @@ export function IdeasView({ data, tab }: { data: BoardData; tab: IdeasTab }) {
         {tab === "scripts" && (data.scripts.length ? <ScriptsList scripts={data.scripts} /> : <Empty art={<ScriptsArt />} title={meta.title} body={meta.subtitle} />)}
       </div>
     </div>
+  );
+}
+
+const DOT: Record<IdeaStatus, string> = { idea: "bg-[#8a8d99]", scripting: "bg-violet", ready: "bg-lime", posted: "bg-[#2f9e57]" };
+
+/** One column: its own grey panel, a header, and a list that scrolls on its own. It lights up when a card is over it. */
+function Column({ status, count, dragging, filtered, onAdd, form, children }: { status: IdeaStatus; count: number; dragging: boolean; filtered: boolean; onAdd: () => void; form: React.ReactNode; children: React.ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: status });
+  return (
+    <section
+      ref={setNodeRef}
+      aria-label={`${STATUS_LABELS[status]} column`}
+      className={cn("flex h-[60dvh] min-h-0 flex-col rounded-2xl bg-[#e9eaee] p-2.5 transition-[background-color,box-shadow] duration-150 lg:h-full", isOver && "bg-[#e0e2e8] ring-2 ring-ink/25", dragging && !isOver && "ring-1 ring-dashed ring-ink/10")}
+    >
+      <div className="flex shrink-0 items-center justify-between px-1 pb-2.5 pt-0.5">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
+          <span className={cn("size-2.5 rounded-full", DOT[status])} />{STATUS_LABELS[status]}
+          <span className="rounded-full bg-white px-2 py-0.5 text-xs tabular-nums text-muted-foreground">{count}</span>
+        </h2>
+        <button aria-label={`Add idea to ${STATUS_LABELS[status]}`} onClick={onAdd} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-white hover:text-ink"><Plus className="size-4" /></button>
+      </div>
+      <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain pb-1 pr-0.5 [scrollbar-color:rgba(11,11,15,0.25)_transparent] [scrollbar-width:thin]">
+        {form}
+        {children}
+        {count === 0 && !form && (
+          <p className={cn("rounded-xl border border-dashed px-3 py-8 text-center text-xs transition-colors", isOver ? "border-ink/40 bg-white/60 text-ink" : "border-ink/15 text-muted-foreground")}>
+            {isOver ? "Drop to move here" : filtered ? "Nothing here with this filter" : "Drag an idea here"}
+          </p>
+        )}
+      </div>
+    </section>
   );
 }
