@@ -1,0 +1,94 @@
+/**
+ * Instagram domain types, independent of where the data came from.
+ * Every provider (sample data, HikerAPI) maps its responses into these.
+ */
+
+export type MediaKind = "reel" | "carousel" | "photo";
+
+export type IgProfile = {
+  igUserId: string;
+  username: string;
+  fullName: string | null;
+  biography: string | null;
+  profilePicUrl: string | null;
+  followers: number;
+  following: number;
+  mediaCount: number;
+  isVerified: boolean;
+  isBusiness: boolean;
+  isPrivate: boolean;
+  category: string | null;
+  city: string | null;
+  externalUrl: string | null;
+};
+
+export type IgPost = {
+  igMediaId: string;
+  shortcode: string;
+  type: MediaKind;
+  takenAt: Date;
+  caption: string;
+  durationS: number | null;
+  audio: "original" | "licensed" | null;
+  audioName: string | null;
+  thumbnailUrl: string | null;
+  permalink: string;
+  /** Play count; null for photos and carousels (Instagram doesn't show it). */
+  views: number | null;
+  likes: number;
+  comments: number;
+};
+
+/** A lightweight account result: search hits and "similar creators". */
+export type IgAccountHit = {
+  igUserId: string | null;
+  username: string;
+  fullName: string | null;
+  followers: number | null;
+  profilePicUrl: string | null;
+  isVerified: boolean;
+  /** Short description, e.g. "Budget travel". */
+  label: string | null;
+};
+
+export type ProviderErrorCode =
+  | "NOT_FOUND"
+  | "PRIVATE"
+  | "UNAUTHORIZED"
+  | "RATE_LIMITED"
+  | "OUT_OF_BALANCE"
+  | "TIMEOUT"
+  | "UNAVAILABLE"
+  | "UPSTREAM";
+
+export class ProviderError extends Error {
+  constructor(
+    readonly code: ProviderErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ProviderError";
+  }
+}
+
+/** Plain-language reason for a provider failure, safe to show users. */
+export function describeProviderError(code: ProviderErrorCode): string {
+  switch (code) {
+    case "NOT_FOUND":
+      return "We couldn't find that account. Check the spelling of the handle.";
+    case "PRIVATE":
+      return "This account is private. Goonj can only read public accounts.";
+    case "UNAUTHORIZED":
+      return "Live Instagram data is paused: the HikerAPI key was rejected.";
+    case "OUT_OF_BALANCE":
+      return "Live Instagram data is paused: the HikerAPI balance is empty.";
+    case "RATE_LIMITED":
+      return "Instagram data is busy right now. Try again in a few seconds.";
+    case "TIMEOUT":
+      return "Instagram took too long to answer. Try again.";
+    case "UNAVAILABLE":
+      return "Live Instagram lookup isn't available on this server (HIKERAPI_KEY not set).";
+    default:
+      return "Something went wrong while reading Instagram. Try again.";
+  }
+}

@@ -16,13 +16,13 @@ datasource db {
 // ─── Auth (Better Auth core schema) ─────────────────────────────────────────
 
 model User {
-  id            String    @id @default(uuid()) @db.Uuid
+  id            String   @id @default(uuid()) @db.Uuid
   name          String
-  email         String    @unique
-  emailVerified Boolean   @default(false) @map("email_verified")
+  email         String   @unique
+  emailVerified Boolean  @default(false) @map("email_verified")
   image         String?
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   // Goonj profile
   preferredLang String    @default("hinglish") @map("preferred_lang")
@@ -31,6 +31,8 @@ model User {
 
   sessions Session[]
   accounts Account[]
+  profile  CreatorProfile?
+  tracking Competitor[]
 
   @@map("users")
 }
@@ -83,4 +85,158 @@ model Verification {
 
   @@index([identifier])
   @@map("verifications")
+}
+
+// ─── Instagram data (public only) ───────────────────────────────────────────
+
+enum DataSource {
+  sample
+  hiker
+}
+
+enum MediaType {
+  reel
+  carousel
+  photo
+}
+
+/// A public Instagram account: a user's own page, a tracked competitor or a
+/// niche creator. Shared across users, so each account is fetched once.
+model InstagramAccount {
+  id            String     @id @default(uuid()) @db.Uuid
+  igUserId      String     @map("ig_user_id")
+  username      String
+  fullName      String?    @map("full_name")
+  biography     String?
+  profilePicUrl String?    @map("profile_pic_url")
+  followers     Int        @default(0)
+  following     Int        @default(0)
+  mediaCount    Int        @default(0) @map("media_count")
+  isVerified    Boolean    @default(false) @map("is_verified")
+  isBusiness    Boolean    @default(false) @map("is_business")
+  isPrivate     Boolean    @default(false) @map("is_private")
+  category      String?
+  city          String?
+  externalUrl   String?    @map("external_url")
+  source        DataSource
+  lastSyncedAt  DateTime?  @map("last_synced_at") @db.Timestamptz(6)
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  posts             Post[]
+  followerSnapshots FollowerSnapshot[]
+  ownedBy           CreatorProfile[]
+  trackedBy         Competitor[]
+
+  @@unique([source, igUserId])
+  @@unique([source, username])
+  @@map("accounts")
+}
+
+/// One post or reel, with its latest public metrics and the features the
+/// insights engine filters on (computed by code on every sync).
+model Post {
+  id           String     @id @default(uuid()) @db.Uuid
+  accountId    String     @map("account_id") @db.Uuid
+  igMediaId    String     @map("ig_media_id")
+  shortcode    String
+  type         MediaType
+  takenAt      DateTime   @map("taken_at") @db.Timestamptz(6)
+  caption      String     @default("")
+  durationS    Float?     @map("duration_s")
+  audio        String? /// "original" | "licensed"
+  audioName    String?    @map("audio_name")
+  thumbnailUrl String?    @map("thumbnail_url")
+  permalink    String
+  views        Int?
+  likes        Int        @default(0)
+  comments     Int        @default(0)
+  source       DataSource
+  // computed features
+  lengthBucket String?    @map("length_bucket")
+  weekday      Int /// 1 = Monday, IST
+  postedHour   Int        @map("posted_hour") /// 0–23, IST
+  hookType     String     @map("hook_type")
+  hookText     String     @default("") @map("hook_text")
+  captionLen   Int        @default(0) @map("caption_len")
+  hashtagCount Int        @default(0) @map("hashtag_count")
+  ratio        Float? /// views ÷ the account's median reel views
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, igMediaId])
+  @@index([accountId, takenAt(sort: Desc)])
+  @@map("posts")
+}
+
+model FollowerSnapshot {
+  accountId  String   @map("account_id") @db.Uuid
+  capturedOn DateTime @map("captured_on") @db.Date
+  followers  Int
+
+  account InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@id([accountId, capturedOn])
+  @@map("follower_snapshots")
+}
+
+/// Accounts a user chose to keep an eye on.
+model Competitor {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  accountId String   @map("account_id") @db.Uuid
+  addedVia  String   @default("tap") @map("added_via") /// onboarding | voice | tap
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account InstagramAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, accountId])
+  @@map("competitors")
+}
+
+/// Raw provider responses, keyed by endpoint + params, so repeat lookups are
+/// free and fast and the app survives a provider outage.
+model ProviderCache {
+  key       String   @id
+  provider  String
+  payload   Json
+  fetchedAt DateTime @default(now()) @map("fetched_at") @db.Timestamptz(6)
+  ttlS      Int      @map("ttl_s")
+
+  @@map("provider_cache")
+}
+
+// ─── Creator profile (onboarding answers) ───────────────────────────────────
+
+enum OnboardingStep {
+  instagram
+  profile
+  niche
+  goals
+  voice
+  done
+}
+
+model CreatorProfile {
+  userId         String         @id @map("user_id") @db.Uuid
+  ownAccountId   String?        @map("own_account_id") @db.Uuid
+  onboardingStep OnboardingStep @default(instagram) @map("onboarding_step")
+  /// The "first read" of the page: themes, formats, language, top posts.
+  firstRead      Json?          @map("first_read")
+  /// [{ id, role: "main" | "side" | "try" }]
+  niches         Json           @default("[]")
+  /// [{ label, selected }]
+  pillars        Json           @default("[]")
+  /// { priorities, followerGoal, cadence, languages, audience, brandCategories }
+  goals          Json           @default("{}")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ownAccount InstagramAccount? @relation(fields: [ownAccountId], references: [id], onDelete: SetNull)
+
+  @@map("creator_profiles")
 }
