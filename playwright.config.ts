@@ -1,6 +1,14 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
+/**
+ * Where the tests run:
+ * - default: an isolated server on :3100 in DATA_MODE=sample — no Gemini or
+ *   HikerAPI calls, so test runs never spend API credits
+ * - E2E_BASE_URL=<url>: an existing deployment (e.g. the live site), on purpose
+ */
+const SAMPLE_PORT = 3100;
+const external = process.env.E2E_BASE_URL;
+const baseURL = external ?? `http://localhost:${SAMPLE_PORT}`;
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -16,11 +24,17 @@ export default defineConfig({
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
     { name: "phone", use: { ...devices["Pixel 7"] } },
   ],
-  // Reuses a running `pnpm dev`; otherwise starts one.
-  webServer: {
-    command: "pnpm dev",
-    url: `${baseURL}/api/health`,
-    reuseExistingServer: true,
-    timeout: 120_000,
-  },
+  webServer: external
+    ? undefined
+    : {
+        command: `pnpm next dev --port ${SAMPLE_PORT}`,
+        url: `${baseURL}/api/health`,
+        reuseExistingServer: true,
+        timeout: 120_000,
+        env: {
+          NEXT_DIST_DIR: ".next-e2e",
+          DATA_MODE: "sample",
+          BETTER_AUTH_URL: baseURL,
+        },
+      },
 });

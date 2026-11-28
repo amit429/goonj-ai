@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Isolated E2E server build and generated Prisma client.
+    ".next-e2e/**",
+    "src/generated/**",
   ]),
 ]);
 

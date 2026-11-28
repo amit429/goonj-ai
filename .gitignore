@@ -55,3 +55,6 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# isolated e2e server build
+/.next-e2e/
