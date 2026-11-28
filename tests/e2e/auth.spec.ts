@@ -53,10 +53,12 @@ test.describe("authentication", () => {
     await page.goto("/");
     await page.getByRole("button", { name: /Try the demo/ }).click();
     await expect(page).toHaveURL(/\/home/);
-    await expect(page.getByText(/Good (morning|afternoon|evening), Kabir/)).toBeVisible();
+    // Desktop greets "Good evening, Kabir"; the phone header splits it over two lines.
+    await expect(page.getByText(/Good (morning|afternoon|evening)/).filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText(/Kabir/).filter({ visible: true }).first()).toBeVisible();
 
     // The banner shows only when a live service is missing its key.
-    const banner = page.getByText("Key not set: running on sample data");
+    const banner = page.getByText("Key not set: running on sample data").filter({ visible: true });
     if (health.mode === "live") await expect(banner).toBeHidden();
     else await expect(banner).toBeVisible();
   });

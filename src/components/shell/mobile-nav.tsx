@@ -7,8 +7,10 @@ import { MOBILE_TABS } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { UserMenu, type ShellUser } from "./user-menu";
 
-/** Phone top bar: logo and account. */
+/** Phone top bar: logo and account. Home has its own greeting header instead. */
 export function MobileHeader({ user }: { user: ShellUser }) {
+  const pathname = usePathname();
+  if (pathname === "/home") return null;
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between bg-canvas/90 px-4 py-3 backdrop-blur lg:hidden">
       <Link href="/home" aria-label="Goonj home">

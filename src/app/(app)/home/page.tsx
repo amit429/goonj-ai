@@ -1,67 +1,163 @@
 import type { Metadata } from "next";
-import { BarChart3, Compass, Mic } from "lucide-react";
+import Link from "next/link";
+import { Download, Mic } from "lucide-react";
+import { BestTimeCard } from "@/components/home/best-time-card";
+import { KpiCard } from "@/components/home/kpi-card";
+import { ForYouFeed, WeekCard } from "@/components/home/mobile-home";
+import { BrandDealsCard, IdeasPipelineCard, TrackersCard, UpNextCard } from "@/components/home/module-cards";
+import { RangeSelect } from "@/components/home/range-select";
+import { ViewsCard } from "@/components/home/views-card";
 import { KeyStatusBanner } from "@/components/shell/key-status-banner";
-import { firstNameOf, greetingFor, longDayLabel } from "@/lib/format";
+import { UserMenu } from "@/components/shell/user-menu";
+import { Button } from "@/components/ui/button";
+import { firstNameOf, formatCompact, greetingFor, longDayLabel } from "@/lib/format";
 import { capabilities } from "@/server/capabilities";
+import { getHomeData, parseRange } from "@/server/insights/home";
 import { requireUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Home" };
 
-const FLOWS = [
-  {
-    icon: Mic,
-    title: "Brain dump to ideas",
-    example: "“Agle mahine budget travel pe focus karna hai…”",
-    body: "Talk for a few minutes. Goonj sorts it into ideas, plans and to-dos.",
-  },
-  {
-    icon: BarChart3,
-    title: "Ask anything about your page",
-    example: "“October ke reels jo raat 8 baje ke baad post hue, compare karo”",
-    body: "Your own conditions, answered with the numbers and posts behind them.",
-  },
-  {
-    icon: Compass,
-    title: "Niche and market research",
-    example: "“Fitness mein viral hooks kya chal rahe hain?”",
-    body: "Top creators, hooks and formats in your niche, and web research with sources.",
-  },
-];
+const QUICK_ACTIONS = ["Brain dump", "Top hooks", "Plan week", "Log a deal"];
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: PageProps<"/home">) {
   const user = await requireUser();
+  const range = parseRange((await searchParams).range);
+  const data = await getHomeData(user.id, range);
   const now = new Date();
+  const firstName = firstNameOf(user.name);
+
+  if (!data) {
+    return (
+      <div className="mx-auto max-w-3xl py-16 text-center">
+        <h1 className="text-3xl font-bold text-ink">Connect your Instagram to see your page here</h1>
+        <Button asChild className="mt-6" size="xl">
+          <Link href="/onboarding/instagram">Add my Instagram</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  const { kpis } = data;
+  const engagement = kpis.engagement.value;
+  const period = range === 7 ? "last week" : `previous ${range} days`;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 py-2">
-      <header>
-        <p className="text-sm text-muted-foreground">
-          {longDayLabel(now)} · {greetingFor(now)}, {firstNameOf(user.name)}
-        </p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-          Here&rsquo;s your workspace.
-        </h1>
-      </header>
-
-      <KeyStatusBanner capabilities={capabilities} />
-
-      <section aria-labelledby="flows-heading" className="space-y-3">
-        <h2 id="flows-heading" className="text-sm font-medium uppercase tracking-[0.08em] text-muted-foreground">
-          What you&rsquo;ll be able to say
-        </h2>
-        <div className="grid gap-4 md:grid-cols-3">
-          {FLOWS.map(({ icon: Icon, title, example, body }) => (
-            <article key={title} className="surface flex flex-col gap-3 p-5">
-              <span className="grid size-10 place-items-center rounded-xl bg-violet-soft text-violet">
-                <Icon className="size-5" />
-              </span>
-              <h3 className="text-lg font-semibold text-ink">{title}</h3>
-              <p className="rounded-xl bg-muted px-3 py-2 text-sm italic text-ink/80">{example}</p>
-              <p className="text-sm leading-relaxed text-muted-foreground">{body}</p>
-            </article>
+    <div className="mx-auto max-w-[1400px] space-y-4 py-1">
+      {/* ── Phone ─────────────────────────────────────────────── */}
+      <div className="space-y-5 lg:hidden">
+        <div className="flex items-center gap-3">
+          <UserMenu user={{ name: user.name, email: user.email, isDemo: user.isDemo }} compact />
+          <div>
+            <p className="text-sm text-muted-foreground">{greetingFor(now)}</p>
+            <p className="text-xl font-bold text-ink">{firstName}</p>
+          </div>
+        </div>
+        <KeyStatusBanner capabilities={capabilities} />
+        <WeekCard kpis={kpis} week={data.views[7]} />
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" aria-label="Quick actions">
+          {QUICK_ACTIONS.map((label) => (
+            <span
+              key={label}
+              title="Coming with voice"
+              className="shrink-0 rounded-full border border-border bg-white px-4 py-2 text-[15px] text-ink/50"
+            >
+              {label}
+            </span>
           ))}
         </div>
-      </section>
+        <ForYouFeed items={data.feed} />
+      </div>
+
+      {/* ── Desktop ───────────────────────────────────────────── */}
+      <div className="hidden space-y-4 lg:block">
+        <header className="flex items-end justify-between gap-4">
+          <div>
+            <p className="text-sm text-muted-foreground">
+              {longDayLabel(now)} · {greetingFor(now)}, {firstName}
+            </p>
+            <h1 className="mt-1 text-[40px] font-bold leading-tight tracking-tight text-ink">
+              Here&rsquo;s what moved this {range === 7 ? "week" : `${range} days`}.
+            </h1>
+          </div>
+          <div className="flex items-center gap-2">
+            <RangeSelect value={range} />
+            <Button asChild variant="outline" className="h-10 rounded-xl bg-white">
+              <a href={`/api/export/posts?range=${range}`} download>
+                <Download /> Export
+              </a>
+            </Button>
+            <Button className="h-10 rounded-xl" disabled title="Voice notes arrive with Ask">
+              <Mic /> New voice note
+            </Button>
+          </div>
+        </header>
+
+        <KeyStatusBanner capabilities={capabilities} />
+
+        <section className="grid grid-cols-4 gap-4" aria-label="This period">
+          <KpiCard
+            label="Followers"
+            value={data.account.followers.toLocaleString("en-IN")}
+            change={kpis.followers.change}
+            unit="%"
+            spark={kpis.followers.spark}
+            sparkRelative
+            footnote={
+              kpis.followers.delta != null
+                ? `${kpis.followers.delta >= 0 ? "+" : "−"}${Math.abs(kpis.followers.delta).toLocaleString("en-IN")} vs ${period}`
+                : "Tracking starts today"
+            }
+          />
+          <KpiCard
+            label="Avg reel views"
+            value={formatCompact(kpis.reelViews.value)}
+            change={kpis.reelViews.change}
+            unit="%"
+            spark={kpis.reelViews.spark}
+            footnote={`Usual: ${formatCompact(kpis.reelViews.usual)}`}
+          />
+          <KpiCard
+            label="Engagement rate"
+            value={engagement != null ? `${(engagement * 100).toFixed(1)}%` : "—"}
+            change={kpis.engagement.change}
+            unit="pt"
+            spark={kpis.engagement.spark}
+            footnote="Likes + comments ÷ views"
+          />
+          <KpiCard
+            label="Saves"
+            value={kpis.saves.value != null ? kpis.saves.value.toLocaleString("en-IN") : "—"}
+            change={kpis.saves.change}
+            unit="%"
+            spark={kpis.saves.spark}
+            footnote={kpis.saves.posts ? `Public saves on ${kpis.saves.posts} posts` : "Not shown for these posts"}
+          />
+        </section>
+
+        <section className="grid grid-cols-12 gap-4">
+          <div className="col-span-5 grid">
+            <ViewsCard series={data.views} />
+          </div>
+          <div className="col-span-4 grid">
+            <BestTimeCard heatmap={data.heatmap} bestWindow={data.bestWindow} />
+          </div>
+          <div className="col-span-3 grid">
+            <TrackersCard />
+          </div>
+        </section>
+
+        <section className="grid grid-cols-3 gap-4">
+          <IdeasPipelineCard />
+          <UpNextCard />
+          <BrandDealsCard />
+        </section>
+
+        <p className="text-right text-xs text-muted-foreground">
+          @{data.account.username} · {data.account.source === "sample" ? "sample data" : "public data via HikerAPI"}
+          {data.account.lastSyncedAt &&
+            ` · synced ${new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(data.account.lastSyncedAt)}`}
+        </p>
+      </div>
     </div>
   );
 }

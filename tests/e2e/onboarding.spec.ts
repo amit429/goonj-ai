@@ -49,7 +49,7 @@ test.describe("onboarding", () => {
     await expect(page.getByRole("heading", { name: "Now just talk." })).toBeVisible();
     await page.getByRole("button", { name: "Go to my home" }).click();
     await expect(page).toHaveURL(/\/home/);
-    await expect(page.getByText(/Good (morning|afternoon|evening), Onboarding/)).toBeVisible();
+    await expect(page.getByText(/Onboarding/).filter({ visible: true }).first()).toBeVisible();
 
     // Finished users skip onboarding.
     await page.goto("/onboarding");
