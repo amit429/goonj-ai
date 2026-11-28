@@ -15,16 +15,17 @@ test.describe("authentication", () => {
     await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
   });
 
-  test("sign up with email lands in the workspace, then signs out", async ({ page }) => {
+  test("sign up with email starts onboarding, then signs out", async ({ page }) => {
     await page.goto("/signup");
     await page.getByLabel("Your name").fill("Riya Test");
     await page.getByLabel("Email").fill(uniqueEmail());
     await page.getByLabel("Password").fill("a-strong-password");
     await page.getByRole("button", { name: "Create account" }).click();
 
-    await expect(page).toHaveURL(/\/home/);
-    await expect(page.getByText(/Good (morning|afternoon|evening), Riya/)).toBeVisible();
-    await signOut(page);
+    // New accounts start onboarding; they can sign out from there.
+    await expect(page).toHaveURL(/\/onboarding\/instagram/);
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login/);
   });
 
   test("sign-up form explains what's wrong", async ({ page }) => {
@@ -66,5 +67,6 @@ test.describe("authentication", () => {
     await expect(page).toHaveURL(/\/home/);
     await page.goto("/login");
     await expect(page).toHaveURL(/\/home/);
+    await signOut(page);
   });
 });
