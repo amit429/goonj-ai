@@ -4,6 +4,7 @@ import { borrowFromCompare, compareWithMine, perThousand, reelMetrics, type MyRe
 import { DEFAULT_POINTS, parsePointsRules } from "@/lib/linklab/points";
 import type { MediaSnap, UsualSnap } from "@/lib/linklab/types";
 import { findLinkInText, parseInstagramLink } from "@/lib/linklab/url";
+import { mediaIdFromShortcode, isUnsafeId } from "@/lib/instagram/ids";
 import { mapComments, mapMediaDetail } from "@/server/instagram/hiker";
 import { SampleProvider } from "@/server/instagram/provider";
 import { sampleExampleLinks, sampleFindPost, sampleVideoFor } from "@/server/instagram/sample-data";
@@ -117,6 +118,23 @@ describe("sample reels for Link Lab", () => {
     }
     expect(sampleFindPost("nope")).toBeNull();
     await expect(provider.getMediaByCode("nope")).rejects.toThrow();
+  });
+});
+
+describe("media ids", () => {
+  it("decodes a post code to the exact id, where the JSON number is rounded", () => {
+    // Real: this post's `id` was "3721429341889683794_…" but its numeric `pk` arrived as 3721429341889684000.
+    expect(mediaIdFromShortcode("DOlLET8DOFS")).toBe("3721429341889683794");
+    expect(Number("3721429341889683794").toString()).not.toBe("3721429341889683794"); // JavaScript can't hold it
+    // The other real post from the same report: the decoded id is within rounding of the pk we saw.
+    expect(Math.abs(Number(mediaIdFromShortcode("C3Kle_zymu4")) - 3299614534822161400)).toBeLessThan(512);
+  });
+  it("refuses codes that aren't plain ids", () => {
+    expect(mediaIdFromShortcode("abc")).toBeNull();
+    expect(mediaIdFromShortcode("DOlLET8DOFS!")).toBeNull();
+    expect(mediaIdFromShortcode("A".repeat(28))).toBeNull();
+    expect(isUnsafeId("3721429341889684000")).toBe(true);
+    expect(isUnsafeId("8322739023")).toBe(false);
   });
 });
 

@@ -2,6 +2,7 @@ import "server-only";
 import { capabilities } from "../capabilities";
 import { db } from "../db";
 import { env } from "../env";
+import { recordCall } from "../observability/calls";
 import { DbCacheStore } from "./cache";
 import { HikerProvider } from "./hiker";
 import { SampleProvider, type InstagramProvider } from "./provider";
@@ -10,7 +11,7 @@ import { SAMPLE_OWN_ACCOUNTS } from "./sample-data";
 const sample = new SampleProvider();
 const live: InstagramProvider | null =
   capabilities.instagram === "hiker" && env.HIKERAPI_KEY
-    ? new HikerProvider(env.HIKERAPI_KEY, new DbCacheStore(db))
+    ? new HikerProvider(env.HIKERAPI_KEY, new DbCacheStore(db), recordCall)
     : null;
 
 export function isSampleHandle(username: string): boolean {

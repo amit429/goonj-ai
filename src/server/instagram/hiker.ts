@@ -10,6 +10,8 @@
  * - responses are parsed defensively: unknown fields fail soft
  */
 import type { IgAccountHit, IgComment, IgMediaDetail, IgPost, IgProfile, MediaKind, NicheCandidate, NicheSeed } from "@/lib/instagram/types";
+import type { CallRecord, CallRecorder } from "@/lib/calls";
+import { mediaIdFromShortcode } from "@/lib/instagram/ids";
 import { ProviderError } from "@/lib/instagram/types";
 import type { CacheStore } from "./cache";
 import { cacheKey } from "./cache";
@@ -234,7 +236,17 @@ export class HikerProvider implements InstagramProvider {
   constructor(
     private readonly apiKey: string,
     private readonly cache: CacheStore,
+    /** Told about every call, so failures can be read later; never allowed to break a call. */
+    private readonly onCall: CallRecorder = () => {},
   ) {}
+
+  private async record(rec: Omit<CallRecord, "provider">) {
+    try {
+      await this.onCall({ provider: "hikerapi", ...rec });
+    } catch {
+      /* diagnostics must never break a request */
+    }
+  }
 
   /** Learns the plan's rate once from /sys/balance (free, not billed). */
   private async learnRate() {
@@ -268,7 +280,10 @@ export class HikerProvider implements InstagramProvider {
   private async get<T>(path: string, params: Params, ttlS: number): Promise<T> {
     const key = cacheKey(`hiker${path}`, params);
     const cached = await this.cache.get<T>(key).catch(() => null);
-    if (cached?.fresh) return cached.payload;
+    if (cached?.fresh) {
+      await this.record({ name: path, params, outcome: "cache", ms: 0 });
+      return cached.payload;
+    }
 
     try {
       const payload = await this.throttle(() => this.fetchWithRetry<T>(path, params));
@@ -277,6 +292,7 @@ export class HikerProvider implements InstagramProvider {
     } catch (error) {
       // A stale answer beats no answer — except for "doesn't exist".
       if (cached && !(error instanceof ProviderError && error.code === "NOT_FOUND")) {
+        await this.record({ name: path, params, outcome: "cache", detail: "served a stale copy because the live call failed" });
         return cached.payload;
       }
       throw error;
@@ -286,6 +302,8 @@ export class HikerProvider implements InstagramProvider {
   private async fetchWithRetry<T>(path: string, params: Params, attempt = 0): Promise<T> {
     const url = new URL(path, BASE_URL);
     for (const [k, v] of Object.entries(params)) if (v !== undefined) url.searchParams.set(k, String(v));
+    const started = Date.now();
+    const base = { name: path, params, attempt } as const;
 
     let response: Response;
     try {
@@ -296,15 +314,20 @@ export class HikerProvider implements InstagramProvider {
       });
     } catch (error) {
       const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
-      throw new ProviderError(timedOut ? "TIMEOUT" : "UPSTREAM", `HikerAPI ${path}: ${(error as Error).message}`);
+      const code = timedOut ? "TIMEOUT" : "UPSTREAM";
+      await this.record({ ...base, outcome: "error", errorCode: code, ms: Date.now() - started, detail: (error as Error).message });
+      throw new ProviderError(code, `HikerAPI ${path}: ${(error as Error).message}`, { endpoint: path, detail: (error as Error).message });
     }
 
     if (response.status === 429 && attempt < 3) {
+      await this.record({ ...base, outcome: "error", status: 429, errorCode: "RATE_LIMITED", ms: Date.now() - started, detail: "rate limited; waiting 2s and trying again" });
       await sleep(2000);
       this.lastRequestAt = Date.now();
       return this.fetchWithRetry(path, params, attempt + 1);
     }
     if (!response.ok) {
+      // What HikerAPI actually said is the most useful thing to keep.
+      const said = (await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 300);
       const code =
         response.status === 401 || response.status === 403
           ? "UNAUTHORIZED"
@@ -315,10 +338,12 @@ export class HikerProvider implements InstagramProvider {
               : response.status === 429
                 ? "RATE_LIMITED"
                 : "UPSTREAM";
-      throw new ProviderError(code, `HikerAPI ${path} → HTTP ${response.status}`);
+      await this.record({ ...base, outcome: "error", status: response.status, errorCode: code, ms: Date.now() - started, detail: said });
+      throw new ProviderError(code, `HikerAPI ${path} → HTTP ${response.status}`, { status: response.status, detail: said, endpoint: path });
     }
 
-    const body = (await response.json()) as unknown;
+    const text = await response.text();
+    const body = JSON.parse(text) as unknown;
     // HikerAPI reports some failures as 200 + { state: false, error }.
     const failure = obj(body);
     if (failure && failure.state === false) {
@@ -330,8 +355,10 @@ export class HikerProvider implements InstagramProvider {
           : /balance|payment/i.test(message)
             ? "OUT_OF_BALANCE"
             : "UPSTREAM";
-      throw new ProviderError(code, `HikerAPI ${path}: ${message}`);
+      await this.record({ ...base, outcome: "error", status: response.status, errorCode: code, ms: Date.now() - started, bytes: text.length, detail: message });
+      throw new ProviderError(code, `HikerAPI ${path}: ${message}`, { status: response.status, detail: message, endpoint: path });
     }
+    await this.record({ ...base, outcome: "ok", status: response.status, ms: Date.now() - started, bytes: text.length });
     return body as T;
   }
 
@@ -364,10 +391,12 @@ export class HikerProvider implements InstagramProvider {
 
   /** 15 comments per request, so 30 comments cost 2 requests. */
   async listComments(media: { shortcode: string; igMediaId: string }, { limit }: { limit: number }) {
+    // The exact id comes from the post code: a `pk` read from JSON is rounded and 404s.
+    const id = mediaIdFromShortcode(media.shortcode) ?? media.igMediaId;
     const out: IgComment[] = [];
     let cursor: string | undefined;
     for (let page = 0; page < Math.ceil(limit / 15) && out.length < limit; page++) {
-      const body = await this.get<unknown>("/v2/media/comments", { id: media.igMediaId, page_id: cursor }, TTL.media);
+      const body = await this.get<unknown>("/v2/media/comments", { id, page_id: cursor }, TTL.media);
       const { comments, next } = mapComments(body);
       out.push(...comments);
       cursor = next ?? undefined;

@@ -95,6 +95,8 @@ export class ProviderError extends Error {
   constructor(
     readonly code: ProviderErrorCode,
     message: string,
+    /** What the provider said, for diagnostics: the HTTP status and a short part of its reply. */
+    readonly meta: { status?: number; detail?: string; endpoint?: string } = {},
   ) {
     super(message);
     this.name = "ProviderError";

@@ -3,6 +3,7 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "./auth";
+import { tagUser } from "./observability/calls";
 
 /**
  * Data access layer for the signed-in user. Every page, server action and
@@ -30,6 +31,8 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   const session = await getSession();
   if (!session) return null;
   const { user } = session;
+  // Calls to HikerAPI and Gemini made for the rest of this request are recorded against this user.
+  tagUser(user.id);
   return {
     id: user.id,
     name: user.name,

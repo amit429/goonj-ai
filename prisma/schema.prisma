@@ -527,3 +527,38 @@ model VideoRead {
   @@unique([source, igMediaId])
   @@map("video_reads")
 }
+
+// ─── Diagnostics ────────────────────────────────────────────────────────────
+
+/// Every call Goonj makes to HikerAPI and Gemini: what, how it went, how long
+/// it took, and which report and stage it belonged to. Prompts and Instagram
+/// content are never stored here; kept 14 days.
+model ApiCall {
+  id        String   @id @default(uuid()) @db.Uuid
+  at        DateTime @default(now()) @db.Timestamptz(6)
+  /// "hikerapi" | "gemini"
+  provider  String
+  /// Endpoint path, or model name
+  name      String
+  /// What was asked: ids and options, never secrets or prompt text
+  params    Json?
+  /// "ok" | "cache" | "error"
+  outcome   String
+  /// HTTP status when there was one
+  status    Int?
+  errorCode String?  @map("error_code")
+  /// A short part of the provider's own reply for failures
+  detail    String?
+  ms        Int      @default(0)
+  bytes     Int?
+  /// 0 for the first try, 1+ for retries
+  attempt   Int      @default(0)
+  userId    String?  @map("user_id") @db.Uuid
+  reportId  String?  @map("report_id") @db.Uuid
+  stage     String?
+
+  @@index([at(sort: Desc)])
+  @@index([userId, at(sort: Desc)])
+  @@index([reportId, at(sort: Desc)])
+  @@map("api_calls")
+}

@@ -3,6 +3,7 @@ import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 import { capabilities } from "../capabilities";
 import { env } from "../env";
+import { recordCall } from "../observability/calls";
 
 /**
  * Gemini behind one small interface. Two tiers:
@@ -73,20 +74,43 @@ export async function generateJson<S extends z.ZodType>(req: JsonRequest<S>): Pr
   if (req.media) parts.push({ inlineData: { mimeType: req.media.mimeType, data: req.media.base64 } });
   parts.push({ text: req.prompt });
 
-  const response = await gemini().models.generateContent({
-    model,
-    contents: [{ role: "user", parts }],
-    config: {
-      systemInstruction: req.system,
-      responseMimeType: "application/json",
-      responseJsonSchema: toGeminiSchema(req.schema),
-      ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
-      temperature: tierTemperature(req.tier),
-      abortSignal: AbortSignal.timeout(req.timeoutMs ?? 30_000),
-    },
-  });
+  // What is recorded about the call: sizes and token counts, never the prompt or the media itself.
+  const params = { tier: req.tier, promptChars: req.prompt.length + req.system.length, ...(req.media ? { mediaKB: Math.round((req.media.base64.length * 3) / 4 / 1024), mediaType: req.media.mimeType } : {}) };
+  const started = Date.now();
+  let response;
+  try {
+    response = await gemini().models.generateContent({
+      model,
+      contents: [{ role: "user", parts }],
+      config: {
+        systemInstruction: req.system,
+        responseMimeType: "application/json",
+        responseJsonSchema: toGeminiSchema(req.schema),
+        ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
+        temperature: tierTemperature(req.tier),
+        abortSignal: AbortSignal.timeout(req.timeoutMs ?? 30_000),
+      },
+    });
+  } catch (error) {
+    const e = error as { status?: number; name?: string; message?: string };
+    await recordCall({ provider: "gemini", name: model, params, outcome: "error", status: e.status ?? null, errorCode: e.name === "TimeoutError" || e.name === "AbortError" ? "TIMEOUT" : "UPSTREAM", detail: e.message, ms: Date.now() - started });
+    throw error;
+  }
 
   const text = response.text;
-  if (!text) throw new Error(`Gemini (${model}) returned no text`);
-  return req.schema.parse(JSON.parse(text));
+  const usage = response.usageMetadata;
+  const tokens = usage ? { promptTokens: usage.promptTokenCount, outputTokens: usage.candidatesTokenCount, thinkingTokens: usage.thoughtsTokenCount } : {};
+  if (!text) {
+    await recordCall({ provider: "gemini", name: model, params: { ...params, ...tokens }, outcome: "error", errorCode: "EMPTY", detail: "The model returned no text", ms: Date.now() - started });
+    throw new Error(`Gemini (${model}) returned no text`);
+  }
+  try {
+    const parsed = req.schema.parse(JSON.parse(text));
+    await recordCall({ provider: "gemini", name: model, params: { ...params, ...tokens }, outcome: "ok", ms: Date.now() - started, bytes: text.length });
+    return parsed;
+  } catch (error) {
+    // The model answered, but not in the shape asked for.
+    await recordCall({ provider: "gemini", name: model, params: { ...params, ...tokens }, outcome: "error", errorCode: "BAD_SHAPE", detail: (error as Error).message, ms: Date.now() - started, bytes: text.length });
+    throw error;
+  }
 }
