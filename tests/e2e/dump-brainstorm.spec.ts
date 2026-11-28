@@ -73,10 +73,19 @@ test("brainstorm asks one question, then offers angles to keep and turn into ide
   await page.getByRole("button", { name: "Keep" }).first().click();
   await expect(page.getByText("Kept so far").locator("..").getByRole("listitem")).toHaveCount(1);
 
-  await page.getByRole("button", { name: /Turn into ideas/ }).click();
+  // The action is in the fixed header and again at the bottom of the thread.
+  await expect(page.getByRole("button", { name: "Turn into ideas (1)" })).toHaveCount(2);
+  await page.getByRole("button", { name: "Turn into ideas (1)" }).last().click();
   await expect(page.getByText(/Save 1 idea\?/)).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Yes, save" }).click();
   await expect(page.getByText("Saved to your Ideas board").first()).toBeVisible();
+
+  // Once turned into ideas, nothing is "kept" any more: the action disables until you keep another.
+  const headerButton = page.getByRole("button", { name: "Turn into ideas", exact: true });
+  await expect(headerButton).toBeDisabled();
+  await expect(page.getByText("angle kept")).toHaveCount(0);
+  await expect(page.getByText("Saved to ideas")).toBeVisible();
+  await expect(page.getByText("saved", { exact: true })).toBeVisible();
 });
 
 test("what you say on the Brain dumps tab is a brain dump, even if the words look like another request", async ({ page }) => {
@@ -102,4 +111,37 @@ test("'Brainstorm this' on a dump's open question starts a brainstorm, not 'comi
   await expect(page.getByRole("heading", { name: "What Goonj is using" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Is the goal more brand deals, or more saves and followers?")).toBeVisible();
   await expect(page.getByText(/is coming soon/)).toHaveCount(0);
+});
+
+test("a thread has a Back link to the tab it came from, and the header stays fixed", async ({ page }) => {
+  test.setTimeout(90_000);
+  await openAsk(page);
+  await page.getByRole("tab", { name: "Brain dumps" }).click();
+  await say(page, DUMP);
+  await expect(page.getByText("Summary")).toBeVisible({ timeout: 30_000 });
+
+  // Fixed header: still on screen after scrolling to the bottom.
+  const title = page.getByRole("heading", { level: 1 });
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(title).toBeInViewport();
+  const box = await title.boundingBox();
+  expect(box!.y).toBeLessThan(120);
+
+  // Back returns to the Brain dumps tab, not to Questions.
+  await page.getByRole("link", { name: /Brain dumps/ }).first().click();
+  await expect(page).toHaveURL(/\/ask\?tab=dump/);
+  await expect(page.getByRole("heading", { name: "Dump it all out loud" })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Brainstorms" }).click();
+  await say(page, "Soch raha hoon travel ke saath thoda finance content bhi try karun");
+  await expect(page.getByRole("heading", { name: "What Goonj is using" })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("link", { name: /Brainstorms/ }).first().click();
+  await expect(page).toHaveURL(/\/ask\?tab=brainstorm/);
+
+  await page.getByRole("tab", { name: "Questions" }).click();
+  await say(page, "Meri last reel kyun nahi chali?");
+  await expect(page.getByText("Understood as")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("link", { name: /Questions/ }).first().click();
+  await expect(page).toHaveURL(/\/ask$/);
+  await expect(page.getByRole("heading", { name: "Ask your page anything" })).toBeVisible();
 });

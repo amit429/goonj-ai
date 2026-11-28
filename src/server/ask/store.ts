@@ -132,6 +132,7 @@ export async function decidePendingAction(
       ...a.todos.map((t) => db.todo.create({ data: { userId, threadId: action.threadId, text: t.text, due: t.due } })),
     ]);
     if (a.messageId) await markDumpSaved(a.messageId);
+    if (a.angleIds?.length && action.threadId) await markAnglesSaved(action.threadId, a.angleIds);
     return { ok: true, decision: "yes", kind: "items", title: action.summary };
   }
   return { ok: false, reason: "not_found" };
@@ -154,6 +155,8 @@ export type SaveItemsArgs = {
   origin: "dump" | "brainstorm";
   /** The dump message whose review sheet gets marked saved. */
   messageId?: string;
+  /** Brainstorm angles this save is made of; they become "saved" once it is confirmed. */
+  angleIds?: string[];
   ideas: { title: string; hook: string; format: string; pillar: string; why: string }[];
   plans: { goal: string; steps: string[]; timeframe: string | null }[];
   todos: { text: string; due: string | null }[];
@@ -164,6 +167,19 @@ async function markDumpSaved(messageId: string) {
   if (!m) return;
   const blocks = (m.blocks as Block[]).map((b) => (b.type === "dump" ? { ...b, saved: true } : b));
   await db.message.update({ where: { id: messageId }, data: { blocks: json(blocks) } });
+}
+
+/** Kept angles that were turned into ideas stop counting as "kept". */
+async function markAnglesSaved(threadId: string, angleIds: string[]) {
+  const messages = await db.message.findMany({ where: { threadId, role: "goonj" } });
+  for (const m of messages) {
+    const blocks = m.blocks as Block[];
+    if (!blocks.some((b) => b.type === "angles" && b.items.some((a) => angleIds.includes(a.id)))) continue;
+    const next = blocks.map((b) =>
+      b.type === "angles" ? { ...b, items: b.items.map((a) => (angleIds.includes(a.id) ? { ...a, status: "saved" as const } : a)) } : b,
+    );
+    await db.message.update({ where: { id: m.id }, data: { blocks: json(next) } });
+  }
 }
 
 export async function setThreadKind(threadId: string, kind: "ask" | "brainstorm" | "dump") {

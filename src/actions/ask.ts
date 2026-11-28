@@ -84,8 +84,9 @@ export async function setAngleStatus(messageId: string, angleId: string, status:
   z.enum(["kept", "dropped", "open"]).parse(status);
   const message = await db.message.findFirst({ where: { id: z.string().uuid().parse(messageId), thread: { userId: user.id } } });
   if (!message) return { ok: false };
+  // An angle that was already turned into an idea stays saved.
   const blocks = (message.blocks as Block[]).map((b) =>
-    b.type === "angles" ? { ...b, items: b.items.map((a) => (a.id === angleId ? { ...a, status } : a)) } : b,
+    b.type === "angles" ? { ...b, items: b.items.map((a) => (a.id === angleId && a.status !== "saved" ? { ...a, status } : a)) } : b,
   );
   await db.message.update({ where: { id: message.id }, data: { blocks: asJson(blocks) } });
   return { ok: true };
@@ -103,6 +104,7 @@ export async function proposeSaveAngles(threadId: string): Promise<{ ok: boolean
   const ctx = await loadAskContext(user.id, user.preferredLang);
   const args: SaveItemsArgs = {
     origin: "brainstorm",
+    angleIds: kept.map((a) => a.id),
     ideas: kept.map((a) => ({ title: a.title, hook: "", format: a.tags.join(" · "), pillar: ctx?.pillars[0] ?? "", why: a.description })),
     plans: [],
     todos: [],

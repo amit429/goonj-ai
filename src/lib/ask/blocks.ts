@@ -16,7 +16,7 @@ export type PostItem = {
 export type DumpIdea = { id: string; title: string; hook: string; format: string; pillar: string; basis: string };
 export type DumpPlan = { id: string; goal: string; steps: string[]; timeframe: string | null };
 export type DumpTodo = { id: string; text: string; due: string | null };
-export type Angle = { id: string; title: string; description: string; tags: string[]; status: "open" | "kept" | "dropped" };
+export type Angle = { id: string; title: string; description: string; tags: string[]; status: "open" | "kept" | "dropped" | "saved" };
 
 export type Block =
   | {

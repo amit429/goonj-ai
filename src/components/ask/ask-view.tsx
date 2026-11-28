@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus, Search } from "lucide-react";
+import { ArrowLeft, Check, Loader2, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { proposeSaveAngles } from "@/actions/ask";
 import type { AnswerSources, Block, UserMeta } from "@/lib/ask/blocks";
@@ -75,7 +75,7 @@ function AnswerCard({ blocks, onAsk, messageId, bare }: { blocks: Block[]; onAsk
 function WhatYouSaid({ text, raw }: { text: string; raw?: string }) {
   const [mode, setMode] = useState<"clean" | "raw">("clean");
   return (
-    <section className="surface p-5 lg:sticky lg:top-3">
+    <section className="surface p-5 lg:sticky lg:top-28">
       <div className="flex items-center justify-between">
         <h3 className="font-semibold text-ink">What you said</h3>
         {raw && (
@@ -103,6 +103,10 @@ export function AskView({
   useEffect(() => {
     if (live?.messageId && messages.some((m) => m.id === live.messageId)) clearLive();
   }, [live, messages, clearLive]);
+  // On a landing page (no thread open), a finished turn belongs to a thread you have left.
+  useEffect(() => {
+    if (!activeId && live && (live.messageId || live.error)) clearLive();
+  }, [activeId, live, clearLive]);
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages.length, live?.blocks.length]);
@@ -120,7 +124,12 @@ export function AskView({
   const brainstormLayout = threadKind === "brainstorm";
   const lastSources = [...shown].reverse().map((m) => (m.meta as { sources?: AnswerSources }).sources).find(Boolean);
   const panel = (liveHere && live?.sources) || lastSources || null;
-  const kept = shown.flatMap((m) => m.blocks.flatMap((b) => (b.type === "angles" ? b.items : []))).filter((a) => a.status === "kept");
+  const angles = shown.flatMap((m) => m.blocks.flatMap((b) => (b.type === "angles" ? b.items : [])));
+  // "Kept" = chosen and not yet turned into ideas; that is what the button acts on.
+  const kept = angles.filter((a) => a.status === "kept");
+  const savedAngles = angles.filter((a) => a.status === "saved");
+  const backKind: ThreadKind = threadKind ?? "ask";
+  const backHref = backKind === "ask" ? "/ask" : `/ask?tab=${backKind}`;
 
   const turnIntoIdeas = () =>
     startSaving(async () => {
@@ -129,6 +138,17 @@ export function AskView({
       if (!r.ok) toast.error(r.error ?? "Keep at least one angle first.");
       else router.refresh();
     });
+
+  const ideasButton = (
+    <button
+      onClick={turnIntoIdeas}
+      disabled={saving || kept.length === 0}
+      title={kept.length === 0 ? "Keep an angle first" : undefined}
+      className="rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-35"
+    >
+      {saving ? "Preparing…" : kept.length ? `Turn into ideas (${kept.length})` : "Turn into ideas"}
+    </button>
+  );
 
   const conversation = (
     <section className="min-w-0 space-y-4 pb-56">
@@ -170,56 +190,62 @@ export function AskView({
           {live.error && <p role="alert" className="rounded-xl bg-destructive-soft px-4 py-3 text-sm text-destructive">{live.error}</p>}
         </>
       )}
+      {brainstormLayout && activeId && kept.length > 0 && (
+        <div className="surface flex flex-wrap items-center gap-3 p-4">
+          <p className="text-[15px] text-ink"><b>{kept.length} angle{kept.length === 1 ? "" : "s"} kept</b> <span className="text-muted-foreground">· ready to become ideas</span></p>
+          <div className="ml-auto">{ideasButton}</div>
+        </div>
+      )}
       <div ref={endRef} />
     </section>
   );
 
+  // Fixed header: the page name and its actions stay put while the page scrolls.
   const header = (
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div>
-        {activeId && kind && kind !== "ask" ? (
-          <>
-            <p className="text-sm text-muted-foreground"><Link href="/ask" className="text-violet hover:underline">Ask</Link> / {kind === "dump" ? "Brain dumps" : "Brainstorms"}</p>
-            <h1 className="mt-1 text-3xl font-bold tracking-tight text-ink">{threads.find((t) => t.id === activeId)?.title ?? "Ask"}</h1>
-          </>
-        ) : (
-          <>
-            <h1 className="text-3xl font-bold tracking-tight text-ink">Ask</h1>
-            <p className="text-muted-foreground">{TAB_CONTENT[tab].subtitle}</p>
-          </>
-        )}
-      </div>
-      {dumpLayout && activeId ? (
-        <span className="rounded-full bg-lime-soft px-3 py-1.5 text-sm font-semibold text-[#3f5a00]">
-          {shown.flatMap((m) => m.blocks).filter((b) => b.type === "dump").reduce((n, b) => n + (b.type === "dump" ? b.ideas.length + b.plans.length + b.todos.length + b.questions.length + b.research.length : 0), 0)} items found
-        </span>
-      ) : brainstormLayout && activeId ? (
-        <div className="flex items-center gap-2">
-          <button onClick={() => askHere("Summarise this thread")} className="rounded-xl border border-border bg-white px-4 py-2 text-sm font-medium hover:bg-accent">Summarise thread</button>
-          <button onClick={turnIntoIdeas} disabled={saving || kept.length === 0} className="rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">
-            {saving ? "…" : `Turn into ideas${kept.length ? ` (${kept.length})` : ""}`}
-          </button>
+    <header className="sticky top-0 z-30 -mx-2 bg-background/95 px-2 pb-3 pt-2 backdrop-blur">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          {activeId ? (
+            <>
+              <Link href={backHref} className="inline-flex items-center gap-1 text-sm font-semibold text-violet hover:underline">
+                <ArrowLeft className="size-4" /> {TAB_CONTENT[backKind].label}
+              </Link>
+              <h1 className="mt-0.5 max-w-3xl truncate text-2xl font-bold tracking-tight text-ink">{threads.find((t) => t.id === activeId)?.title ?? "Ask"}</h1>
+            </>
+          ) : (
+            <>
+              <h1 className="text-3xl font-bold tracking-tight text-ink">Ask</h1>
+              <p className="text-muted-foreground">{TAB_CONTENT[tab].subtitle}</p>
+            </>
+          )}
         </div>
-      ) : (
-        <nav role="tablist" aria-label="Thread type" className="inline-flex gap-1 rounded-2xl bg-white p-1 ring-1 ring-border">
-          {TABS.map((t) => (
-            <Link
-              key={t.id}
-              href={t.id === "ask" ? "/ask" : `/ask?tab=${t.id}`}
-              role="tab"
-              aria-selected={tab === t.id}
-              className={cn(
-                "rounded-xl px-4 py-2 text-sm font-semibold transition-all",
-                tab === t.id ? `${t.active} shadow-sm` : "text-muted-foreground hover:bg-accent hover:text-ink",
-              )}
-            >
-              {t.label}
-              {tab === t.id && <span className="sr-only"> (selected)</span>}
-            </Link>
-          ))}
-        </nav>
-      )}
-    </div>
+        {activeId && dumpLayout ? (
+          <span className="rounded-full bg-lime-soft px-3 py-1.5 text-sm font-semibold text-[#3f5a00]">
+            {shown.flatMap((m) => m.blocks).filter((b) => b.type === "dump").reduce((n, b) => n + (b.type === "dump" ? b.ideas.length + b.plans.length + b.todos.length + b.questions.length + b.research.length : 0), 0)} items found
+          </span>
+        ) : activeId && brainstormLayout ? (
+          <div className="flex items-center gap-2">
+            <button onClick={() => askHere("Summarise this thread")} className="rounded-xl border border-border bg-white px-4 py-2 text-sm font-medium hover:bg-accent">Summarise thread</button>
+            {ideasButton}
+          </div>
+        ) : !activeId ? (
+          <nav role="tablist" aria-label="Thread type" className="inline-flex gap-1 rounded-2xl bg-white p-1 ring-1 ring-border">
+            {TABS.map((t) => (
+              <Link
+                key={t.id}
+                href={t.id === "ask" ? "/ask" : `/ask?tab=${t.id}`}
+                role="tab"
+                aria-selected={tab === t.id}
+                className={cn("rounded-xl px-4 py-2 text-sm font-semibold transition-all", tab === t.id ? `${t.active} shadow-sm` : "text-muted-foreground hover:bg-accent hover:text-ink")}
+              >
+                {t.label}
+                {tab === t.id && <span className="sr-only"> (selected)</span>}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
+      </div>
+    </header>
   );
 
   if (dumpLayout) {
@@ -278,8 +304,12 @@ export function AskView({
               </div>
               <div className="surface p-4 text-sm">
                 <h3 className="font-semibold text-ink">Kept so far</h3>
-                {kept.length ? (
-                  <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-ink">{kept.map((k) => <li key={k.id}>{k.title}</li>)}</ol>
+                {kept.length + savedAngles.length ? (
+                  <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-ink">
+                    {[...savedAngles, ...kept].map((k) => (
+                      <li key={k.id}>{k.title}{k.status === "saved" && <span className="ml-1.5 inline-flex items-center gap-0.5 text-xs font-semibold text-success"><Check className="size-3" />saved</span>}</li>
+                    ))}
+                  </ol>
                 ) : (
                   <p className="mt-2 leading-relaxed text-muted-foreground">Keep an angle and it lands here. “Turn into ideas” sends these to the Ideas board.</p>
                 )}
