@@ -1,0 +1,22 @@
+# Local development database only: `pnpm db:up`, then `pnpm dev`.
+# Published on host port 5433 so it never clashes with a Postgres you already run.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: goonj
+      POSTGRES_PASSWORD: goonj
+      POSTGRES_DB: goonj
+    ports:
+      - "5433:5432"
+    volumes:
+      - devdbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U goonj -d goonj"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  devdbdata:

@@ -1,0 +1,93 @@
+import "server-only";
+import { z } from "zod";
+
+/**
+ * Server environment, parsed once at start-up.
+ *
+ * Every outside-service key is optional: the app must boot and show its main
+ * screen with no .env at all (hackathon rule). Missing keys switch features to
+ * their no-key fallbacks; see `capabilities.ts`.
+ */
+
+// Treat "" (as written in .env.example) the same as "not set".
+const optional = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  z.string().optional(),
+);
+
+const booleanFlag = (fallback: boolean) =>
+  z.preprocess((value) => {
+    if (typeof value !== "string" || value.trim() === "") return fallback;
+    return ["1", "true", "yes", "on"].includes(value.trim().toLowerCase());
+  }, z.boolean());
+
+const DEV_AUTH_SECRET = "goonj-local-dev-secret-change-me-in-production";
+
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+
+  // Database
+  DATABASE_URL: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() !== "" ? value : undefined),
+    z.string().default("postgresql://goonj:goonj@localhost:5432/goonj"),
+  ),
+
+  // Auth
+  BETTER_AUTH_SECRET: optional,
+  BETTER_AUTH_URL: optional,
+  GOOGLE_CLIENT_ID: optional,
+  GOOGLE_CLIENT_SECRET: optional,
+  DEMO_LOGIN_ENABLED: booleanFlag(true),
+
+  // AI: speech, routing, answers, writing, research
+  GEMINI_API_KEY: optional,
+  GEMINI_MODEL: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() !== "" ? value : undefined),
+    z.string().default("gemini-3.8-flash"),
+  ),
+  GEMINI_TRANSCRIBE_MODEL: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() !== "" ? value : undefined),
+    z.string().default("gemini-3.5-flash-lite"),
+  ),
+  RESEARCH_ENABLED: booleanFlag(true),
+
+  // Instagram data
+  HIKERAPI_KEY: optional,
+  IG_APP_ID: optional,
+  IG_APP_SECRET: optional,
+  IG_REDIRECT_URI: optional,
+  APP_ENCRYPTION_KEY: optional,
+
+  // Ops
+  CRON_SECRET: optional,
+  DATA_MODE: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() !== "" ? value : undefined),
+    z.enum(["auto", "sample", "live"]).default("auto"),
+  ),
+  VERCEL_URL: optional,
+});
+
+function loadEnv() {
+  const parsed = schema.safeParse(process.env);
+  if (!parsed.success) {
+    // Only malformed values (not missing keys) can land here.
+    console.error("Invalid environment variables:", z.prettifyError(parsed.error));
+    throw new Error("Invalid environment variables");
+  }
+
+  const data = parsed.data;
+  if (!data.BETTER_AUTH_SECRET && data.NODE_ENV === "production" && data.VERCEL_URL) {
+    console.warn("[env] BETTER_AUTH_SECRET is not set on Vercel; sessions use the dev secret.");
+  }
+
+  return {
+    ...data,
+    BETTER_AUTH_SECRET: data.BETTER_AUTH_SECRET ?? DEV_AUTH_SECRET,
+    BETTER_AUTH_URL:
+      data.BETTER_AUTH_URL ??
+      (data.VERCEL_URL ? `https://${data.VERCEL_URL}` : "http://localhost:3000"),
+  };
+}
+
+export const env = loadEnv();
+export type Env = typeof env;
