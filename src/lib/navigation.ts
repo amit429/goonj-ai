@@ -46,7 +46,7 @@ export const NAV_SECTIONS: NavSection[] = [
     title: "Research",
     items: [
       { href: "/insights", label: "Insights", icon: BarChart3, ready: false },
-      { href: "/link-lab", label: "Link Lab", icon: Link2, ready: false },
+      { href: "/link-lab", label: "Link Lab", icon: Link2, ready: true },
       { href: "/niche", label: "Niche", icon: Compass, ready: false },
       { href: "/research", label: "Web research", icon: Search, ready: false },
       { href: "/competitors", label: "Competitors", icon: Users, ready: false },
