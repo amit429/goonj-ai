@@ -47,6 +47,9 @@ function recognitionCtor(): RecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
+/** Loudest input level (0–1) below which a recording counts as silence. */
+const SILENCE_PEAK = 0.08;
+
 function pickMimeType(): string | undefined {
   if (typeof MediaRecorder === "undefined") return undefined;
   return ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].find((t) =>
@@ -80,6 +83,7 @@ export function useVoiceInput({ engine, lang = "hi-IN", dictionary, maxSeconds =
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startedAtRef = useRef(0);
   const cancelledRef = useRef(false);
+  const peakRef = useRef(0);
   const onTranscriptRef = useRef(onTranscript);
   useEffect(() => {
     onTranscriptRef.current = onTranscript;
@@ -161,6 +165,7 @@ export function useVoiceInput({ engine, lang = "hi-IN", dictionary, maxSeconds =
     setLiveText("");
     finalTextRef.current = "";
     cancelledRef.current = false;
+    peakRef.current = 0;
     setState("requesting");
 
     let stream: MediaStream;
@@ -187,6 +192,7 @@ export function useVoiceInput({ engine, lang = "hi-IN", dictionary, maxSeconds =
         analyser.getByteTimeDomainData(data);
         let peak = 0;
         for (const v of data) peak = Math.max(peak, Math.abs(v - 128));
+        peakRef.current = Math.max(peakRef.current, peak / 64);
         setLevel(Math.min(1, peak / 64));
         rafRef.current = requestAnimationFrame(tick);
       };
@@ -236,6 +242,12 @@ export function useVoiceInput({ engine, lang = "hi-IN", dictionary, maxSeconds =
       teardown();
       if (cancelledRef.current) {
         setState("idle");
+        return;
+      }
+      // The mic never picked up anything above room noise: nothing was said.
+      if (peakRef.current < SILENCE_PEAK && !finalTextRef.current.trim()) {
+        setState("error");
+        setError("Didn't hear anything. Check your mic and try again.");
         return;
       }
       if (durationS < 0.6) {

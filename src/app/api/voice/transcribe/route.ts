@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { AiUnavailableError, aiAvailable } from "@/server/ai/gemini";
-import { transcribeAudio } from "@/server/ai/transcribe";
+import { NoSpeechError, transcribeAudio } from "@/server/ai/transcribe";
 import { apiError } from "@/server/http";
 import { getCurrentUser } from "@/server/session";
 
@@ -48,6 +48,7 @@ export async function POST(request: Request) {
     );
     return NextResponse.json({ transcript, latencyMs: Date.now() - started });
   } catch (error) {
+    if (error instanceof NoSpeechError) return apiError(422, "NO_SPEECH", "Didn't catch anything. Try again, a little closer to the mic.");
     if (error instanceof AiUnavailableError) return apiError(503, "KEY_NOT_SET", error.message);
     console.error("[voice] transcription failed", error);
     return apiError(502, "TRANSCRIBE_FAILED", "Couldn't transcribe that. Try again, or type instead.");

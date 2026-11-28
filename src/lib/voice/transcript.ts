@@ -2,6 +2,7 @@ import { z } from "zod";
 
 /** What every transcription returns, whichever engine produced it. */
 export const transcriptSchema = z.object({
+  speechDetected: z.boolean().describe("False when the audio is silent, only noise, or has no intelligible speech"),
   raw: z.string().describe("Every word as spoken, in the script the speaker used"),
   clean: z.string().describe("Fillers and false starts removed, self-corrections applied, lists formatted"),
   lang: z.string().describe("BCP-47 code of the main language, e.g. hi-IN, en-IN, mr-IN"),
@@ -10,7 +11,7 @@ export const transcriptSchema = z.object({
   corrections: z.number().int().min(0).describe("Self-corrections applied, e.g. 'Thursday, nahi, Friday'"),
 });
 
-export type Transcript = z.infer<typeof transcriptSchema> & {
+export type Transcript = Omit<z.infer<typeof transcriptSchema>, "speechDetected"> & {
   engine: "gemini" | "browser";
   durationS: number;
 };

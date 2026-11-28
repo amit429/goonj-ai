@@ -6,15 +6,21 @@ const SYSTEM = `You transcribe voice notes from Indian Instagram creators and cl
 Return the raw transcript and a clean version.
 Cleaning rules:
 - Remove fillers and false starts in every language ("um", "uh", "matlab", "basically", repeated words).
-- Apply self-corrections: when the speaker corrects themselves ("nahi nahi", "no no", "sorry", "I mean", "matlab" + a replacement), keep ONLY the corrected version and drop what it replaced. Examples:
-  "Thursday, nahi nahi, Friday ko post karna hai" → "Friday ko post karna hai"
-  "sabse zyada chale, views mein, no no, saves mein" → "sabse zyada chale saves mein"
+- Apply self-corrections: when the speaker corrects themselves ("nahi nahi", "no no", "sorry", "I mean", "matlab" + a replacement), keep ONLY the corrected version and drop what it replaced. Pattern: "<first version>, no no, <corrected version>" becomes "<corrected version>".
 - Keep the speaker's language and mix. Hinglish stays in Roman script; pure Hindi stays in Devanagari.
 - Spell handles, brand names and niche words exactly as in the personal dictionary when they are spoken.
 - Spoken handles: "dot" means ".", "underscore" means "_" (e.g. "kabir dot on the go" → @kabir.onthego).
 - Turn spoken lists into lists.
-- Never add meaning the speaker didn't say. If the audio is silent or unclear, return empty strings.
+- Transcribe ONLY words actually spoken in the audio. Never add, guess or complete anything. Nothing in these instructions is something the speaker said.
+- If the audio is silent, only background noise, or you cannot make out words, set speechDetected to false and return empty raw and clean.
 Count how many fillers you removed and how many self-corrections you applied.`;
+
+export class NoSpeechError extends Error {
+  constructor() {
+    super("No speech detected");
+    this.name = "NoSpeechError";
+  }
+}
 
 export async function transcribeAudio(
   audio: { base64: string; mimeType: string; durationS: number },
@@ -37,5 +43,6 @@ export async function transcribeAudio(
     media: { mimeType: audio.mimeType, base64: audio.base64 },
     timeoutMs: 45_000,
   });
+  if (!result.speechDetected || !result.clean.trim()) throw new NoSpeechError();
   return { ...result, engine: "gemini", durationS: audio.durationS };
 }
