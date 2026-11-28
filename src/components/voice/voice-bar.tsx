@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Keyboard, Loader2, Mic, Square, X } from "lucide-react";
 import { toast } from "sonner";
@@ -20,6 +21,7 @@ function isTyping(el: EventTarget | null) {
 /** The black bar on every page: hold Space or tap the mic; Aa types instead. */
 export function VoiceBar({ engine, dictionary }: { engine: SpeechEngine; dictionary: string[] }) {
   const { send, busy } = useAsk();
+  const onAsk = usePathname().startsWith("/ask"); // Ask has its own suggestions
   const [draft, setDraft] = useState<Transcript | null>(null);
   const [editing, setEditing] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -51,6 +53,7 @@ export function VoiceBar({ engine, dictionary }: { engine: SpeechEngine; diction
       if (!clean || busy) return;
       send(clean, {
         via,
+        ...(via === "voice" && draft ? { raw: draft.raw } : {}),
         ...(via === "voice" && draft ? { durationS: draft.durationS, language: languageLabel(draft.lang, draft.mixed), fillersRemoved: draft.fillersRemoved, corrections: draft.corrections } : {}),
       });
       setDraft(null); setText(""); setTyping(false); setEditing(false);
@@ -101,7 +104,7 @@ export function VoiceBar({ engine, dictionary }: { engine: SpeechEngine; diction
           </div>
         )}
 
-        {!draft && !recording && !working && !typing && (
+        {!onAsk && !draft && !recording && !working && !typing && (
           <div className="hidden flex-wrap justify-center gap-2 lg:flex">
             {SUGGESTIONS.map((s) => (
               <button key={s} onClick={() => send(s)} disabled={busy} className="rounded-full border border-border bg-white px-3.5 py-1.5 text-sm text-ink shadow-sm hover:bg-accent disabled:opacity-50">{s}</button>

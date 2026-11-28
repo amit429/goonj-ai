@@ -37,14 +37,24 @@ export function AskProvider({ children }: { children: React.ReactNode }) {
   const [live, setLive] = useState<LiveTurn | null>(null);
   const [busy, setBusy] = useState(false);
   const pathRef = useRef(pathname);
+  // The thread this conversation is in. Remembered from the stream so a quick
+  // follow-up still lands in it before the URL has caught up.
+  const threadRef = useRef<string | null>(null);
+  const busyRef = useRef(false);
   useEffect(() => {
     pathRef.current = pathname;
+    const inThread = pathname.match(/^\/ask\/([0-9a-f-]{36})/)?.[1];
+    if (inThread) threadRef.current = inThread;
+    else if (!busyRef.current) threadRef.current = null; // left Ask, or opened a new thread
   }, [pathname]);
 
   const send = useCallback(
     (text: string, meta: UserMeta = { via: "typed" }, threadId?: string) => {
       const current = pathRef.current.match(/^\/ask\/([0-9a-f-]{36})/)?.[1];
-      const tid = threadId ?? current;
+      // "" means start a new thread; undefined means continue the one on screen.
+      const tid = threadId === "" ? undefined : (threadId ?? current ?? threadRef.current ?? undefined);
+      if (threadId === "") threadRef.current = null;
+      busyRef.current = true;
       setBusy(true);
       setLive({ threadId: tid ?? null, text, meta, blocks: [], status: "Understanding your question", sources: null, messageId: null, error: null });
       if (!pathRef.current.startsWith("/ask")) router.push(tid ? `/ask/${tid}` : "/ask");
@@ -52,6 +62,7 @@ export function AskProvider({ children }: { children: React.ReactNode }) {
       void streamAsk({ text, meta, threadId: tid }, (e) => {
         switch (e.event) {
           case "thread":
+            threadRef.current = e.data.id;
             patch((t) => ({ ...t, threadId: e.data.id }));
             if (!tid) router.replace(`/ask/${e.data.id}`);
             break;
@@ -60,16 +71,19 @@ export function AskProvider({ children }: { children: React.ReactNode }) {
           case "sources": patch((t) => ({ ...t, sources: e.data })); break;
           case "done":
             patch((t) => ({ ...t, status: null, messageId: e.data.messageId }));
+            busyRef.current = false;
             setBusy(false);
             router.refresh();
             break;
           case "error":
             patch((t) => ({ ...t, status: null, error: e.data.message }));
+            busyRef.current = false;
             setBusy(false);
             break;
         }
       }).catch(() => {
         patch((t) => ({ ...t, status: null, error: "The connection dropped. Try again." }));
+        busyRef.current = false;
         setBusy(false);
       });
     },

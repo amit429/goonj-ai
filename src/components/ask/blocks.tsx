@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import type { Block } from "@/lib/ask/blocks";
 import { formatCompact } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { Angles } from "./angles";
+import { DumpReview } from "./dump-review";
 
 function Headline({ text, highlight }: { text: string; highlight?: string }) {
   const at = highlight ? text.indexOf(highlight) : -1;
@@ -42,7 +44,7 @@ function ConfirmCard({ block }: { block: Extract<Block, { type: "confirm" }> }) 
       <p className="mt-1 text-[15px] text-ink/80">{block.summary}</p>
       {status === "pending" ? (
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <Button onClick={() => decide("yes")} disabled={pending}>{pending && <Loader2 className="animate-spin" />}Yes, track it</Button>
+          <Button onClick={() => decide("yes")} disabled={pending}>{pending && <Loader2 className="animate-spin" />}{block.yesLabel ?? "Yes, track it"}</Button>
           <Button variant="ghost" onClick={() => decide("no")} disabled={pending}>Discard</Button>
           <span className="ml-auto text-sm text-muted-foreground">or just say &ldquo;haan&rdquo;</span>
         </div>
@@ -55,8 +57,22 @@ function ConfirmCard({ block }: { block: Extract<Block, { type: "confirm" }> }) 
   );
 }
 
-export function BlockView({ block, onAsk }: { block: Block; onAsk: (q: string) => void }) {
+export function BlockView({ block, onAsk, messageId = null }: { block: Block; onAsk: (q: string) => void; messageId?: string | null }) {
   switch (block.type) {
+    case "dump": return <DumpReview block={block} messageId={messageId} />;
+    case "angles": return <Angles items={block.items} messageId={messageId} />;
+    case "facts":
+      return (
+        <div className="grid gap-3 sm:grid-cols-3">
+          {block.items.map((f) => (
+            <div key={f.label} className="rounded-xl bg-muted/60 p-4">
+              <p className="text-xs text-muted-foreground">{f.label}</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums text-ink">{f.value}</p>
+              <p className="text-xs text-muted-foreground">{f.sub}</p>
+            </div>
+          ))}
+        </div>
+      );
     case "understood":
       return (
         <div className="flex flex-wrap items-center gap-1.5 text-sm">

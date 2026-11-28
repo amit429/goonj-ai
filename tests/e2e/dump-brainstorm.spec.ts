@@ -1,0 +1,66 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function openAsk(page: Page) {
+  await page.goto("/login");
+  await page.getByRole("button", { name: /Try the demo/ }).click();
+  await expect(page).toHaveURL(/\/home/);
+  await page.goto("/ask");
+}
+async function say(page: Page, text: string) {
+  await page.getByRole("button", { name: "Type instead" }).click();
+  await page.getByPlaceholder("Type your question…").fill(text);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+}
+
+// Web version first: the phone layout for these flows comes later.
+test.beforeEach(({}, testInfo) => {
+  test.skip(testInfo.project.name === "phone", "web layout");
+});
+
+const DUMP =
+  "Okay random thoughts for December. Agle mahine budget travel pe focus karna hai. Goa under 5K wala idea ek series bana sakte hain. Har Monday Wednesday Friday raat 8:30 pe reel post karunga. Zostel ko reply karna hai is hafte. Mujhe nahi pata ki series ko ek hi naam dena chahiye ya nahi. Aur check karna hai ki travel creators kya rate lete hain.";
+
+test("the Research tab is gone; the tabs are All, Questions, Brain dumps, Brainstorms", async ({ page }) => {
+  await openAsk(page);
+  for (const name of ["All", "Questions", "Brain dumps", "Brainstorms"]) await expect(page.getByRole("tab", { name })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Research" })).toHaveCount(0);
+});
+
+test("brain dump becomes a review sheet; only ticked items are saved, after one yes", async ({ page }) => {
+  test.setTimeout(90_000);
+  await openAsk(page);
+  await say(page, DUMP);
+
+  await expect(page.getByText("Summary")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: /Ideas · 2/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Plans · 1/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /To-dos · 1/ })).toBeVisible();
+  await expect(page.getByText("Brainstorm this")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What you said" })).toBeVisible();
+
+  // Untick one idea, then save: nothing is written until the yes.
+  await page.getByRole("checkbox", { name: /Select idea/ }).first().click();
+  await expect(page.getByText("3 of 4 selected")).toBeVisible();
+  await page.getByRole("button", { name: "Save 3 items" }).click();
+  await expect(page.getByText("Save 3 items?")).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Yes, save" }).click();
+  await expect(page.getByText("Saved to your Ideas board").first()).toBeVisible();
+});
+
+test("brainstorm asks one question, then offers angles to keep and turn into ideas", async ({ page }) => {
+  test.setTimeout(90_000);
+  await openAsk(page);
+  await say(page, "Soch raha hoon travel ke saath thoda finance content bhi try karun");
+  await expect(page.getByText("Is the goal more brand deals, or more saves and followers?")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "What Goonj is using" })).toBeVisible();
+
+  await say(page, "Dono, par brand deals zyada");
+  await expect(page.getByText("Angles, from safest to boldest")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Keep" }).first().click();
+  await expect(page.getByText("Kept so far").locator("..").getByRole("listitem")).toHaveCount(1);
+
+  await page.getByRole("button", { name: /Turn into ideas/ }).click();
+  await expect(page.getByText(/Save 1 idea\?/)).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Yes, save" }).click();
+  await expect(page.getByText("Saved to your Ideas board").first()).toBeVisible();
+});
