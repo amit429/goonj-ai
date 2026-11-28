@@ -10,7 +10,9 @@ WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
 FROM base AS deps
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml prisma.config.ts ./
+# The postinstall hook runs `prisma generate`, which needs the schema.
+COPY prisma ./prisma
 RUN pnpm install --frozen-lockfile
 
 FROM base AS migrator
