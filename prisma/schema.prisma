@@ -41,6 +41,7 @@ model User {
   todos    Todo[]
   scripts  Script[]
   hooks    SavedHook[]
+  reports  LinkReport[]
 
   @@map("users")
 }
@@ -470,4 +471,59 @@ model SavedHook {
 
   @@unique([userId, text])
   @@map("saved_hooks")
+}
+
+// ─── Link Lab ───────────────────────────────────────────────────────────────
+
+/// One analysed link (a reel, a post or a profile). Built in stages, so each
+/// stage's result sits in its own column and a refresh resumes where it stopped.
+model LinkReport {
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String     @map("user_id") @db.Uuid
+  url       String
+  /// "reel" | "post" | "profile"
+  kind      String
+  shortcode String?
+  username  String?
+  source    DataSource
+  /// What the creator asked to know: ids from the points list.
+  points    String[]
+  /// Custom points the creator added in their own words, each answered from the report.
+  questions String[]   @default([])
+  /// "running" | "ready" | "failed"
+  status    String     @default("running")
+  error     String?
+  /// { media: "done" | "pending" | "skipped" | "failed", … } plus a note per stage
+  stages    Json       @default("{}")
+  media     Json?
+  owner     Json?
+  usual     Json?
+  comments  Json?
+  video     Json?
+  compare   Json?
+  summary   Json?
+  /// Temporary working data (the video link expires within hours).
+  work      Json?
+  saved     Boolean    @default(false)
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, saved])
+  @@map("link_reports")
+}
+
+/// A reel's video, read once and kept: reused by every report about it and
+/// for "your average hook timing" across your own reels.
+model VideoRead {
+  id        String     @id @default(uuid()) @db.Uuid
+  source    DataSource
+  igMediaId String     @map("ig_media_id")
+  data      Json
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([source, igMediaId])
+  @@map("video_reads")
 }

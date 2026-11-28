@@ -9,7 +9,7 @@
  * - requests are spaced to the plan's rate (1/s on trial, read from /sys/balance)
  * - responses are parsed defensively: unknown fields fail soft
  */
-import type { IgAccountHit, IgPost, IgProfile, MediaKind, NicheCandidate, NicheSeed } from "@/lib/instagram/types";
+import type { IgAccountHit, IgComment, IgMediaDetail, IgPost, IgProfile, MediaKind, NicheCandidate, NicheSeed } from "@/lib/instagram/types";
 import { ProviderError } from "@/lib/instagram/types";
 import type { CacheStore } from "./cache";
 import { cacheKey } from "./cache";
@@ -150,6 +150,56 @@ export function mapMedia(m: Json): IgPost {
     saves: num(m.save_count),
     shares: num(m.reshare_count),
   };
+}
+
+/** The link to a reel's video file, wherever Instagram put it. */
+function videoUrlOf(m: Json): string | null {
+  const direct = str(m.video_url);
+  if (direct) return direct;
+  const versions = Array.isArray(m.video_versions) ? (m.video_versions as unknown[]) : [];
+  for (const v of versions) {
+    const url = str(obj(v)?.url);
+    if (url) return url;
+  }
+  return null;
+}
+
+/** A single-post answer (/v2/media/info/by/code): the post, its owner and the video link. */
+export function mapMediaDetail(body: unknown): IgMediaDetail {
+  const m = collect(body, looksLikeMedia)[0];
+  if (!m) throw new ProviderError("NOT_FOUND", "No post in the response");
+  const user = obj(m.user) ?? obj(m.owner);
+  if (!user || !str(user.username)) throw new ProviderError("UPSTREAM", "The post had no owner");
+  return {
+    post: mapMedia(m),
+    videoUrl: videoUrlOf(m),
+    owner: {
+      igUserId: String(user.pk ?? user.pk_id ?? user.id ?? ""),
+      username: String(user.username).toLowerCase(),
+      fullName: str(user.full_name),
+      profilePicUrl: str(user.profile_pic_url),
+      verified: user.is_verified === true,
+    },
+  };
+}
+
+/** Comments from any of Instagram's comment envelopes, plus the cursor for the next page. */
+export function mapComments(body: unknown): { comments: IgComment[]; next: string | null } {
+  const top = Array.isArray(body) ? (body[0] as unknown) : body;
+  const found = collect(top, (o) => typeof o.text === "string" && obj(o.user) !== null && typeof obj(o.user)?.username === "string");
+  const comments = found.map((c): IgComment => {
+    const created = num(c.created_at_utc) ?? num(c.created_at);
+    return {
+      user: String(obj(c.user)!.username),
+      text: String(c.text),
+      likes: num(c.comment_like_count) ?? num(c.like_count) ?? 0,
+      at: created ? new Date(created * 1000) : null,
+    };
+  });
+  const root = obj(Array.isArray(body) ? body[0] : body);
+  const wrapped = obj(root?.response);
+  const next = str(root?.next_page_id) ?? str(wrapped?.next_page_id) ?? str(root?.next_min_id) ?? str(root?.next_max_id) ?? (Array.isArray(body) && typeof body[1] === "string" ? body[1] : null);
+  return { comments, next };
 }
 
 export function mapHit(u: Json): IgAccountHit {
@@ -305,6 +355,25 @@ export class HikerProvider implements InstagramProvider {
       if (!cursor) break;
     }
     return dedupe(posts).sort(newestFirst).slice(0, limit);
+  }
+
+  async getMediaByCode(shortcode: string): Promise<IgMediaDetail> {
+    const body = await this.get<unknown>("/v2/media/info/by/code", { code: shortcode }, TTL.media);
+    return mapMediaDetail(body);
+  }
+
+  /** 15 comments per request, so 30 comments cost 2 requests. */
+  async listComments(media: { shortcode: string; igMediaId: string }, { limit }: { limit: number }) {
+    const out: IgComment[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < Math.ceil(limit / 15) && out.length < limit; page++) {
+      const body = await this.get<unknown>("/v2/media/comments", { id: media.igMediaId, page_id: cursor }, TTL.media);
+      const { comments, next } = mapComments(body);
+      out.push(...comments);
+      cursor = next ?? undefined;
+      if (!cursor) break;
+    }
+    return { comments: out.slice(0, limit), total: out.length };
   }
 
   async listPosts(igUserId: string, { limit }: { limit: number }): Promise<IgPost[]> {

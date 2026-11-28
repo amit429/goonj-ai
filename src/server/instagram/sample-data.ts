@@ -10,7 +10,8 @@
  * Deliberately free of server-only imports so the seed script can use it.
  */
 import { hookTextOf, hookTypeOf, median, type HookType } from "@/lib/insights/features";
-import type { IgAccountHit, IgPost, IgProfile, MediaKind, NicheCandidate, NicheSeed } from "@/lib/instagram/types";
+import type { IgAccountHit, IgComment, IgPost, IgProfile, MediaKind, NicheCandidate, NicheSeed } from "@/lib/instagram/types";
+import type { VideoReadBody } from "@/lib/linklab/types";
 
 // ─── Deterministic randomness ───────────────────────────────────────────────
 
@@ -503,4 +504,114 @@ export function sampleNicheCandidates(seed: NicheSeed): NicheCandidate[] {
 
 export function sampleUsernameForId(igUserId: string): string | null {
   return SPECS.find((s) => sampleIgUserId(s.username) === igUserId)?.username ?? null;
+}
+
+// ─── Link Lab: bundled reels, their comments and their (sample) video reads ──
+
+/** Finds a bundled post by its shortcode, across every sample creator. */
+export function sampleFindPost(shortcode: string, now = new Date()): { username: string; post: IgPost } | null {
+  for (const spec of SPECS) {
+    const post = samplePosts(spec.username, now).find((p) => p.shortcode === shortcode);
+    if (post) return { username: spec.username, post };
+  }
+  return null;
+}
+
+/** One top reel from each of a few sample creators, to try Link Lab with no key. */
+export function sampleExampleLinks(now = new Date()): { url: string; owner: string; title: string; views: number }[] {
+  const out: { url: string; owner: string; title: string; views: number }[] = [];
+  for (const username of ["tripwithriya", "punewanderer", "dhabadiaries", "desi.gains"]) {
+    const best = samplePosts(username, now).filter((p) => p.type === "reel" && p.views != null).sort((a, b) => (b.views ?? 0) - (a.views ?? 0))[0];
+    if (best) out.push({ url: best.permalink, owner: username, title: hookTextOf(best.caption).slice(0, 60), views: best.views ?? 0 });
+  }
+  return out;
+}
+
+const NAMES = ["aman.sharma", "riya_travels", "dev.kapoor", "simran.k", "rohit_9", "neha.menon", "karan.vlogs", "pooja.s", "arjun.rider", "meera.d", "sahil_007", "isha.r", "vikas.yt", "anjali.t", "rahul.mehra", "tanvi.g"];
+type Pool = { question: string[]; doubt: string[]; tag: string[]; praise: string[]; other: string[] };
+const POOLS: Record<string, Pool> = {
+  travel: {
+    question: ["itinerary bhejo please", "hostel ka naam?", "kitne din ka plan tha?", "flight included hai kya?", "kahan ruke the exactly?", "budget breakdown dena", "kaunsi bus li thi?", "location batao"],
+    doubt: ["500 mein possible nahi", "bhai fake hai, itne mein khana bhi nahi milta", "clickbait lag raha hai", "sach mein itna sasta?"],
+    tag: ["@aman chal yaar", "@riya next trip ye?", "@dev december plan karte hain", "@simran bookmark kar ise"],
+    praise: ["Amazing video ❤️", "Mast content bhai 🔥", "Ekdum zabardast", "Best travel reel today", "Love this 😍", "Super helpful, thanks!"],
+    other: ["Part 2 kab aayega?", "First", "Nice one"],
+  },
+  food: {
+    question: ["recipe bhejo", "kahan ka hai ye dhaba?", "price kitna hai?", "location batao please", "kab tak khula rehta hai?", "address do"],
+    doubt: ["itna oil? fake lag raha hai", "ye toh overpriced hai", "hygiene ka kya?", "clickbait"],
+    tag: ["@aman kal chal yahan", "@riya next outing ye?", "@dev treat banta hai", "@simran save kar le"],
+    praise: ["Mooh mein paani aa gaya 😍", "Mast hai ❤️", "Ekdum zabardast", "Best street food reel", "Love it 🔥"],
+    other: ["Part 2 please", "First", "Nice"],
+  },
+  fitness: {
+    question: ["diet plan bhejo", "kitne weeks mein result?", "kaunsi supplement leni chahiye?", "beginners ke liye routine?", "kitna protein lena hai?"],
+    doubt: ["transformation fake lag raha hai", "itna jaldi possible nahi", "filters hain isme", "clickbait"],
+    tag: ["@gymbro join karte hain", "@riya ye try karte hain", "@dev kal se shuru", "@simran save kar"],
+    praise: ["Inspiring 🔥", "Great form 💯", "Best fitness content", "Love this ❤️", "Super helpful, thanks!"],
+    other: ["Part 2", "First", "Nice one"],
+  },
+};
+
+function poolFor(spec: AccountSpec | undefined): Pool {
+  const text = `${spec?.niche ?? ""} ${spec?.category ?? ""} ${spec?.biography ?? ""}`.toLowerCase();
+  return /food|dhaba|chef|recipe/.test(text) ? POOLS.food : /fit|gym|gains|trainer/.test(text) ? POOLS.fitness : POOLS.travel;
+}
+
+/** Realistic Hinglish comments for a sample post: a mix of asks, doubts, tags and praise. */
+export function sampleCommentsFor(post: IgPost, username: string, limit: number): { comments: IgComment[]; total: number } {
+  const spec = SPEC_BY_USERNAME.get(username);
+  const pool = poolFor(spec);
+  const rand = prng(hashString(`comments:${post.shortcode}`));
+  const pick = (list: string[]) => list[Math.floor(rand() * list.length)];
+  const comments: IgComment[] = [];
+  for (let i = 0; i < limit; i++) {
+    const r = rand();
+    const text = r < 0.3 ? pick(pool.question) : r < 0.42 ? pick(pool.doubt) : r < 0.64 ? pick(pool.tag) : r < 0.92 ? pick(pool.praise) : pick(pool.other);
+    comments.push({ user: NAMES[Math.floor(rand() * NAMES.length)], text, likes: Math.floor(rand() ** 3 * 320), at: new Date(post.takenAt.getTime() + Math.floor(rand() * 3 * 86400_000)) });
+  }
+  return { comments: comments.sort((a, b) => b.likes - a.likes), total: post.comments };
+}
+
+const HOOK_AT: Record<HookType, number> = { price: 0.8, challenge: 1.0, list: 1.2, pov: 1.4, "myth-buster": 1.6, statement: 2.0, "how-to": 2.4, question: 2.8 };
+
+/** A plausible read of a sample reel's video. Labelled as sample wherever it is shown. */
+export function sampleVideoFor(post: IgPost): VideoReadBody {
+  const hook = hookTextOf(post.caption);
+  const type = hookTypeOf(hook);
+  const rand = prng(hashString(`video:${post.shortcode}`));
+  const len = Math.max(12, Math.round(post.durationS ?? 30));
+  const at = Math.round((HOOK_AT[type] + (rand() - 0.5) * 0.6) * 10) / 10;
+  const price = post.caption.match(/₹\s?[\d,]+k?/i)?.[0] ?? null;
+  const sentences = post.caption.split(/[\n.!?—]+/).map((s) => s.trim()).filter((s) => s.length > 3 && !s.startsWith("#")).slice(0, 4);
+  const lines = [hook, ...sentences.filter((s) => s !== hook)].slice(0, 4);
+  const slice = len / (lines.length + 1);
+  const cuts = Math.max(4, Math.round(len / 3.2));
+  const cta = /comment|batao|tag|save|share|follow/i.test(post.caption) ? "Asks viewers to comment or save at the end" : null;
+  return {
+    hasSpeech: true,
+    language: "Hinglish",
+    hookAtS: Math.max(0.4, at),
+    hookLine: hook || "Opens on the main promise",
+    hookKind: price ? "both" : "spoken",
+    hookType: type,
+    transcript: lines.map((text, i) => ({ from: Math.round(i * slice * 10) / 10, to: Math.round((i + 1) * slice * 10) / 10, text })),
+    onScreenText: [...(price ? [{ at: 0.4, text: price }] : []), { at: Math.round(len * 0.5), text: hook.slice(0, 40) }],
+    structure: [
+      { from: 0, to: Math.max(0.4, at), label: "Hook", what: price ? `Says the price (${price}) and shows it on screen` : "States the promise straight away" },
+      { from: Math.max(0.4, at), to: Math.round(len * 0.3), label: "Setup", what: "Sets up where they are and what the rules are" },
+      { from: Math.round(len * 0.3), to: Math.round(len * 0.75), label: "Proof", what: "Shows each item in quick cuts, with the cost on screen" },
+      { from: Math.round(len * 0.75), to: len - 3, label: "Payoff", what: "Adds it up and gives the verdict" },
+      { from: len - 3, to: len, label: "Ask", what: cta ?? "Ends on a line that invites a comment" },
+    ],
+    shots: { cuts, style: "Talking to camera with quick b-roll", setting: "On location" },
+    audio: { kind: post.audio === "licensed" ? "mixed" : "talking", music: post.audio === "licensed" ? "Trending audio" : null, description: post.audio === "licensed" ? "Voice over a trending track" : "Own voice, original audio" },
+    cta,
+    whyItWorks: [
+      type === "price" ? "A price in the first second gives a reason to stay: people want to know if it is true." : "The first line makes a clear promise before anything else happens.",
+      "Quick cuts every few seconds keep the pace up.",
+      "The ending gives people something to answer in the comments.",
+    ],
+    hooksToBorrow: [type === "price" ? "Lead with the price and a doubt: “₹X mein Y? Sach mein.”" : "Open with the result, then show how."],
+  };
 }

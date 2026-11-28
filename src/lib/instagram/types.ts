@@ -54,6 +54,17 @@ export type IgAccountHit = {
   label: string | null;
 };
 
+/** A public comment on a post. */
+export type IgComment = { user: string; text: string; likes: number; at: Date | null };
+
+/** A single post looked up by its link, with who made it. */
+export type IgMediaDetail = {
+  post: IgPost;
+  owner: { igUserId: string; username: string; fullName: string | null; profilePicUrl: string | null; verified: boolean };
+  /** Short-lived link to the video file, for reels. */
+  videoUrl: string | null;
+};
+
 /** What to search for when looking for the creators of a niche. */
 export type NicheSeed = { keywords: string[]; hashtags: string[] };
 
