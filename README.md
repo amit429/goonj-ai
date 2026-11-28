@@ -42,7 +42,6 @@ docker compose up --build
 | `GEMINI_API_KEY` | Gemini speech-to-text and cleanup, request routing, answers, writing, Google-Search-grounded research | Browser speech, rule-based routing, templates, sample research briefs |
 | `HIKERAPI_KEY` | Live public Instagram data: your handle, competitors, niche, hashtags | Bundled sample accounts and niche data |
 | `GOOGLE_CLIENT_ID` / `_SECRET` | "Continue with Google" | Email + password and demo sign-in |
-| `IG_APP_ID` / `_SECRET` / `IG_REDIRECT_URI` | Instagram Login for private insights (live link only) | Connect button hidden |
 
 Every variable is documented in [`.env.example`](.env.example). Keys are only
 read on the server and are never sent to the browser.
@@ -99,9 +98,10 @@ Browser ──► Next.js 16 (App Router)
 
 ## Data sources and honesty
 
-Public Instagram data comes through **HikerAPI**, an unofficial third-party API,
-because Instagram's official API only shows the account of a user who logs in.
-Goonj reads public data only, never logs in as anyone, and keeps HikerAPI behind
+Goonj works from **public Instagram data only**: a creator gives their handle or
+profile link — no Instagram login, no password. Public data comes through
+**HikerAPI**, an unofficial third-party API, because Instagram's official API only
+shows the account of a user who logs in. Goonj never logs in as anyone, and keeps HikerAPI behind
 a swappable provider so it can move to Meta's official Business Discovery and
 Hashtag Search APIs once the app passes review.
 

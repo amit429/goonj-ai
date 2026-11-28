@@ -17,8 +17,6 @@ export type Capabilities = {
     google: boolean;
     demo: boolean;
   };
-  /** Instagram Login for private insights (live link only). */
-  instagramLogin: boolean;
 };
 
 export type Mode = "live" | "partial" | "sample";

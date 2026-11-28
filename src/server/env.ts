@@ -51,12 +51,8 @@ const schema = z.object({
   ),
   RESEARCH_ENABLED: booleanFlag(true),
 
-  // Instagram data
+  // Instagram public data
   HIKERAPI_KEY: optional,
-  IG_APP_ID: optional,
-  IG_APP_SECRET: optional,
-  IG_REDIRECT_URI: optional,
-  APP_ENCRYPTION_KEY: optional,
 
   // Ops
   CRON_SECRET: optional,

@@ -21,9 +21,6 @@ function computeCapabilities(): Capabilities {
       google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
       demo: env.DEMO_LOGIN_ENABLED,
     },
-    instagramLogin: Boolean(
-      env.IG_APP_ID && env.IG_APP_SECRET && env.IG_REDIRECT_URI && env.APP_ENCRYPTION_KEY,
-    ),
   };
 }
 
