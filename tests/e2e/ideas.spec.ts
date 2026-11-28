@@ -146,3 +146,51 @@ test("the Home pipeline card counts the board", async ({ page }) => {
   await expect(card.getByText("Scripting")).toBeVisible();
   await expect(card.getByText("Posted")).toBeVisible();
 });
+
+test("dragging a card lifts it, shows the hand, lights the target column and drops it there; a click still opens it", async ({ page }) => {
+  test.skip(test.info().project.name === "phone", "Dragging with a mouse is a desktop interaction");
+  test.setTimeout(90_000);
+  const word = unique();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openIdeas(page);
+  try {
+    await say(page, `${word} ek reel banani hai jisme main drag karke dekhunga`);
+    await expect(page.getByRole("status").filter({ hasText: /Added a new idea/ })).toBeVisible({ timeout: 30_000 });
+    const card = page.locator("[data-idea]").filter({ hasText: word });
+    await card.scrollIntoViewIfNeeded();
+    await expect(card).toHaveCSS("cursor", "grab");
+
+    const from = (await card.boundingBox())!;
+    const posted = page.getByRole("region", { name: "Posted column" });
+    const to = (await posted.boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2 + 30, from.y + 60, { steps: 4 });
+    await page.mouse.move(to.x + to.width / 2, to.y + 200, { steps: 18 });
+
+    // Mid-drag: the hand is closed everywhere, the original is faded, a lifted copy follows the pointer, the column is lit.
+    expect(await page.evaluate(() => document.body.style.cursor)).toBe("grabbing");
+    await expect(card).toHaveCSS("opacity", /0\.3/);
+    await expect(page.getByText("Drop to move here").or(posted.locator("[data-idea]")).first()).toBeVisible();
+    await expect(posted).toHaveClass(/ring-2/);
+    await page.mouse.up();
+
+    // It lands in Posted, nothing was opened, and the hand is released.
+    await expect(posted.locator("[data-idea]").filter({ hasText: word })).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/ideas$/);
+    expect(await page.evaluate(() => document.body.style.cursor)).toBe("");
+
+    // A plain click (no drag) still opens the card.
+    await page.waitForTimeout(400);
+    await posted.locator("[data-idea]").filter({ hasText: word }).getByRole("link").first().click();
+    await expect(page).toHaveURL(/\/ideas\/[0-9a-f-]{36}/);
+  } finally {
+    await page.goto("/ideas");
+    const leftover = page.locator("[data-idea]").filter({ hasText: word });
+    while (await leftover.count()) {
+      await leftover.first().getByRole("button", { name: /^Options for/ }).click();
+      await page.getByRole("menuitem", { name: "Delete idea" }).click();
+      await page.waitForTimeout(400);
+    }
+  }
+});
