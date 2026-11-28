@@ -1,0 +1,123 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * Goonj design tokens — from the UI kit:
+ * shadcn/ui primitives, restyled · Geist · 16px cards · black primary · lime for voice.
+ */
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  /* Brand palette */
+  --color-ink: var(--ink);
+  --color-canvas: var(--canvas);
+  --color-lime: var(--lime);
+  --color-lime-soft: var(--lime-soft);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+  --color-orange: var(--orange);
+  --color-orange-soft: var(--orange-soft);
+  --color-sky: var(--sky);
+  --color-sky-soft: var(--sky-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+
+  /* shadcn semantic tokens */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: 1rem; /* 16px cards */
+  --radius-3xl: 1.5rem;
+}
+
+:root {
+  --radius: 0.625rem;
+
+  --ink: #0b0b0f;
+  --canvas: #f3f4f6;
+  --lime: #cff26a;
+  --lime-soft: #eefbc8;
+  --violet: #6e56cf;
+  --violet-soft: #ece8fb;
+  --orange: #f2994a;
+  --orange-soft: #fdeedd;
+  --sky: #0891b2;
+  --sky-soft: #dcf2f8;
+  --success: #15803d;
+  --success-soft: #dcfce7;
+  --warning: #92400e;
+  --warning-soft: #fef9e7;
+
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: #ffffff;
+  --card-foreground: var(--ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--ink);
+  --primary: var(--ink);
+  --primary-foreground: #ffffff;
+  --secondary: #ffffff;
+  --secondary-foreground: var(--ink);
+  --muted: #f3f4f6;
+  --muted-foreground: #5f6170;
+  --accent: #eef0f3;
+  --accent-foreground: var(--ink);
+  --destructive: #dc2626;
+  --destructive-soft: #fde8e8;
+  --border: #e5e7eb;
+  --input: #e5e7eb;
+  --ring: var(--ink);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/40;
+  }
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  ::selection {
+    background: var(--lime);
+    color: var(--ink);
+  }
+}
+
+@layer components {
+  /* A white 16px card on the grey canvas — the basic surface of every screen. */
+  .surface {
+    @apply rounded-2xl border border-border bg-card;
+  }
+  /* Inline keyboard hint, e.g. the "Space" key in the flow bar. */
+  .kbd {
+    @apply inline-flex items-center rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[0.8em] font-medium;
+  }
+}
