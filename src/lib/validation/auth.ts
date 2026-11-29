@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PASSWORD_MAX, missingSentence } from "./password";
 
 /** Shared by the forms (instant feedback) and the server actions (the real check). */
 
@@ -14,8 +15,11 @@ export const signUpSchema = z.object({
   email,
   password: z
     .string()
-    .min(8, "Use at least 8 characters")
-    .max(128, "Use at most 128 characters"),
+    .max(PASSWORD_MAX, `Use at most ${PASSWORD_MAX} characters`)
+    .superRefine((value, ctx) => {
+      const missing = missingSentence(value);
+      if (missing) ctx.addIssue({ code: "custom", message: missing });
+    }),
 });
 
 export const signInSchema = z.object({

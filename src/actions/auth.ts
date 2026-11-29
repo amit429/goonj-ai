@@ -31,7 +31,7 @@ function messageForAuthError(error: unknown): string {
       case "INVALID_EMAIL_OR_PASSWORD":
         return "That email and password don't match.";
       case "PASSWORD_TOO_SHORT":
-        return "Use at least 8 characters for your password.";
+        return "Use at least 10 characters for your password.";
     }
     if (error.status === "TOO_MANY_REQUESTS") {
       return "Too many attempts. Wait a minute and try again.";

@@ -10,7 +10,7 @@ test.describe("onboarding", () => {
     await page.goto("/signup");
     await page.getByLabel("Your name").fill("Onboarding Test");
     await page.getByLabel("Email").fill(uniqueEmail());
-    await page.getByLabel("Password").fill("a-strong-password");
+    await page.getByLabel("Password", { exact: true }).fill("Strong-Pass#2026");
     await page.getByRole("button", { name: "Create account" }).click();
 
     // New users can't reach the workspace before onboarding.
@@ -65,7 +65,7 @@ test.describe("onboarding", () => {
     await page.goto("/signup");
     await page.getByLabel("Your name").fill("Handle Test");
     await page.getByLabel("Email").fill(uniqueEmail());
-    await page.getByLabel("Password").fill("a-strong-password");
+    await page.getByLabel("Password", { exact: true }).fill("Strong-Pass#2026");
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page).toHaveURL(/\/onboarding\/instagram/);
 

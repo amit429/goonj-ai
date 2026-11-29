@@ -6,6 +6,7 @@ import { signInAction } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
 import { initialFormState } from "@/lib/validation/auth";
 import { FormField } from "./form-field";
+import { PasswordField } from "./password-field";
 
 export function SignInForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState(signInAction, initialFormState);
@@ -25,14 +26,7 @@ export function SignInForm({ next }: { next: string }) {
         error={errors.email}
         required
       />
-      <FormField
-        label="Password"
-        name="password"
-        type="password"
-        autoComplete="current-password"
-        error={errors.password}
-        required
-      />
+      <PasswordField mode="login" autoComplete="current-password" error={errors.password} />
 
       {state.message && (
         <p role="alert" className="rounded-xl bg-destructive-soft px-4 py-3 text-sm text-destructive">
