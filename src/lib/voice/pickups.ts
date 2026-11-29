@@ -47,7 +47,10 @@ export function pickups(text: string, now = new Date()): Pickup[] {
     if (due) {
       const d = ordinal(due[1]);
       const mi = due[2] ? MONTHS.indexOf(due[2].slice(0, 3).toLowerCase()) : -1;
-      if (d) dueText = ` · due ${d}${mi >= 0 ? ` ${MONTHS[mi][0].toUpperCase()}${MONTHS[mi].slice(1)}` : ` ${MONTHS[now.getMonth()][0].toUpperCase()}${MONTHS[now.getMonth()].slice(1)}`}`;
+      // The month: said with the date, else the month named anywhere, else this month (or next, if that day has passed).
+      const named = text.match(new RegExp(`\\b(${MONTH_RE})\\b`, "i"));
+      const m = mi >= 0 ? mi : named ? MONTHS.indexOf(named[1].slice(0, 3).toLowerCase()) : d && d < now.getDate() ? (now.getMonth() + 1) % 12 : now.getMonth();
+      if (d) dueText = ` · due ${d} ${MONTHS[m][0].toUpperCase()}${MONTHS[m].slice(1)}`;
     }
     out.push({ kind: "deal", text: `${brand ? brand[1] : "Deal"}${money && !brand ? ` · ${money[0].trim()}` : ""}${dueText}` });
   }

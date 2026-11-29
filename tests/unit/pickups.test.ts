@@ -26,6 +26,13 @@ describe("what Goonj picks up while you talk", () => {
     expect(pieces.map((p) => p.text).join("")).toBe(SPOKEN);
   });
 
+  it("takes the month from the sentence, or the next month when the day has passed", () => {
+    const late = new Date("2026-11-30T10:00:00+05:30");
+    expect(pickups(SPOKEN, late)).toContainEqual({ kind: "deal", text: "boAt · due 18 Dec" });
+    expect(pickups("boAt wala deal 18th deadline", late)).toContainEqual({ kind: "deal", text: "boAt · due 18 Dec" });
+    expect(pickups("boAt wala deal 18th deadline", new Date("2026-11-10T10:00:00+05:30"))).toContainEqual({ kind: "deal", text: "boAt · due 18 Nov" });
+  });
+
   it("notices money", () => {
     expect(pickups("Zostel ne 45K offer kiya", NOW).some((p) => p.kind === "deal")).toBe(true);
   });
