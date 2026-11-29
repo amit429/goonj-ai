@@ -85,7 +85,7 @@ export function VoiceBar({ engine, dictionary }: { engine: SpeechEngine; diction
 
   // Buttons elsewhere on the page (e.g. "Speak an idea") can start the mic.
   useEffect(() => {
-    const go = () => { if (!busy && !draft) void voice.start(); };
+    const go = () => { if (!window.matchMedia("(min-width: 1024px)").matches) return; if (!busy && !draft) void voice.start(); };
     window.addEventListener(START_VOICE_EVENT, go);
     return () => window.removeEventListener(START_VOICE_EVENT, go);
   }, [voice, busy, draft]);
@@ -93,7 +93,7 @@ export function VoiceBar({ engine, dictionary }: { engine: SpeechEngine; diction
   const hint = engine === "gemini" ? "Auto · Hinglish" : "Browser speech · Hindi";
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-20 z-40 flex justify-center px-4 lg:bottom-6 lg:left-[276px] print:hidden">
+    <div className="pointer-events-none fixed inset-x-0 bottom-20 z-40 hidden justify-center px-4 lg:bottom-6 lg:left-[276px] lg:flex print:hidden">
       <div className="pointer-events-auto flex w-full max-w-[680px] flex-col items-stretch gap-3">
         {draft && (
           <div className="rounded-2xl bg-white p-4 shadow-xl ring-1 ring-border">

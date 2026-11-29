@@ -161,7 +161,7 @@ export function DealsView({ data, tab, selectedId, initialStage }: { data: Deals
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => setAdding(true)} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-white px-4 text-sm font-medium hover:bg-accent"><Plus className="size-4" />Add by hand</button>
           <a href="/api/deals/export" className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-white px-4 text-sm font-medium hover:bg-accent"><Download className="size-4" />Export</a>
-          <button onClick={startVoice} className="inline-flex h-10 items-center gap-2 rounded-lg bg-ink px-4 text-sm font-semibold text-white hover:bg-ink/90"><Mic className="size-4 text-lime" />Add deal by voice</button>
+          <button onClick={() => startVoice()} className="inline-flex h-10 items-center gap-2 rounded-lg bg-ink px-4 text-sm font-semibold text-white hover:bg-ink/90"><Mic className="size-4 text-lime" />Add deal by voice</button>
         </div>
       </header>
 

@@ -1,6 +1,8 @@
 import { AskProvider } from "@/components/ask/ask-provider";
 import { VoiceTargetProvider } from "@/components/voice/voice-target";
 import { VoiceBar } from "@/components/voice/voice-bar";
+import { MobileVoiceSheet } from "@/components/voice/mobile-voice-sheet";
+import { ShellProvider } from "@/components/shell/shell-context";
 import { MobileHeader, MobileTabs } from "@/components/shell/mobile-nav";
 import { MotionProvider } from "@/components/motion/motion-provider";
 import { NavProgress } from "@/components/motion/nav-progress";
@@ -26,6 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <MotionProvider>
+    <ShellProvider value={{ user: shellUser, diagnostics: env.DIAGNOSTICS_ENABLED }}>
     <AskProvider>
     <VoiceTargetProvider>
     <NavProgress />
@@ -33,13 +36,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="hidden lg:block print:hidden">
         <Sidebar user={shellUser} mode={modeOf(capabilities)} diagnostics={env.DIAGNOSTICS_ENABLED} />
       </div>
-      <MobileHeader user={shellUser} />
-      <main className="min-w-0 flex-1 px-4 pb-24 pt-2 lg:px-2 lg:pb-8 lg:pt-1 print:p-0">{children}</main>
+      <MobileHeader />
+      <main className="min-w-0 flex-1 px-4 pb-32 pt-2 lg:px-2 lg:pb-8 lg:pt-1 print:p-0">{children}</main>
       <MobileTabs />
       <VoiceBar engine={capabilities.speech} dictionary={[]} />
+      <MobileVoiceSheet engine={capabilities.speech} dictionary={[]} />
     </div>
     </VoiceTargetProvider>
     </AskProvider>
+    </ShellProvider>
     </MotionProvider>
   );
 }

@@ -155,7 +155,7 @@ export function IdeasView({ data, tab }: { data: BoardData; tab: IdeasTab }) {
                 <option value="">Effort: Any</option>
                 {efforts.map((e) => <option key={e} value={e}>{e}</option>)}
               </select>
-              <button onClick={startVoice} className="inline-flex h-10 items-center gap-2 rounded-lg bg-ink px-4 text-sm font-semibold text-white hover:bg-ink/90"><Mic className="size-4 text-lime" />Speak an idea</button>
+              <button onClick={() => startVoice()} className="inline-flex h-10 items-center gap-2 rounded-lg bg-ink px-4 text-sm font-semibold text-white hover:bg-ink/90"><Mic className="size-4 text-lime" />Speak an idea</button>
             </div>
           )}
         </div>

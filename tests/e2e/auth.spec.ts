@@ -1,10 +1,10 @@
+import { signOutAnywhere } from "./helpers";
 import { expect, test, type Page } from "@playwright/test";
 
 const uniqueEmail = () => `e2e.${Date.now()}.${Math.floor(Math.random() * 1e6)}@example.com`;
 
 async function signOut(page: Page) {
-  await page.getByRole("button", { name: "Account menu" }).first().click();
-  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await signOutAnywhere(page);
   await expect(page).toHaveURL(/\/login/);
 }
 

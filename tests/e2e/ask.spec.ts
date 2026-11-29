@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { say } from "./helpers";
 
 async function openAsk(page: Page) {
   await page.goto("/login");
@@ -8,9 +9,7 @@ async function openAsk(page: Page) {
 }
 
 async function typeQuestion(page: Page, text: string) {
-  await page.getByRole("button", { name: "Type instead" }).click();
-  await page.getByPlaceholder("Type your question…").fill(text);
-  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await say(page, text);
 }
 
 test("typed question streams an answer with table, posts and follow-ups; follow-up narrows; tracker needs a yes", async ({ page }) => {

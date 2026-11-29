@@ -46,4 +46,4 @@ export function useRegisterVoiceTarget(config: Omit<VoiceTarget, "onSubmit"> & {
 
 /** Other buttons (like "Speak an idea") can ask the bar to start listening. */
 export const START_VOICE_EVENT = "goonj:voice:start";
-export const startVoice = () => window.dispatchEvent(new Event(START_VOICE_EVENT));
+export const startVoice = (mode?: "auto" | "ask" | "dump") => window.dispatchEvent(new CustomEvent(START_VOICE_EVENT, { detail: { mode } }));

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { say as sayTo, waitForPageVoice } from "./helpers";
 
 async function openIdeas(page: Page, path = "/ideas") {
   await page.goto("/login");
@@ -8,11 +9,8 @@ async function openIdeas(page: Page, path = "/ideas") {
 }
 
 async function say(page: Page, text: string) {
-  // The page takes over the voice bar once it has loaded; typing before that would go to Ask.
-  await expect(page.getByText("Ask this page anything")).toHaveCount(0);
-  await page.getByRole("button", { name: "Type instead" }).click();
-  await page.getByRole("textbox", { name: /./ }).last().fill(text);
-  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await waitForPageVoice(page);
+  await sayTo(page, text);
 }
 
 const unique = () => `zq${Math.random().toString(36).slice(2, 8)}`;
