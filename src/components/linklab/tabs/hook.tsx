@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Bookmark, Copy, Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { saveHook } from "@/actions/ideas";
@@ -14,18 +14,29 @@ const LABEL_COLOR: Record<string, string> = { Hook: "bg-violet", Setup: "bg-sky"
 const n1 = (n: number) => n.toFixed(1).replace(/\.0$/, "");
 
 function Timeline({ v, total }: { v: VideoRead; total: number }) {
+  const [at, setAt] = useState<number | null>(null);
   const end = Math.max(total, ...v.structure.map((s) => s.to), 1);
+  const seg = at != null ? v.structure[at] : null;
   return (
-    <div>
-      <div className="relative h-9 overflow-hidden rounded-lg bg-muted" role="img" aria-label="How the reel is built, second by second">
+    <div onMouseLeave={() => setAt(null)}>
+      <div className="relative h-10 overflow-hidden rounded-lg bg-muted" role="group" aria-label="How the reel is built, second by second">
         {v.structure.map((s, i) => (
-          <div key={i} title={`${s.label}: ${s.what}`} className={cn("absolute inset-y-0 flex items-center justify-center text-[11px] font-semibold text-white first:rounded-l-lg last:rounded-r-lg", LABEL_COLOR[s.label] ?? "bg-muted", s.label === "Ask" && "text-ink")} style={{ left: `${(s.from / end) * 100}%`, width: `${Math.max(((s.to - s.from) / end) * 100, 2)}%` }}>
+          <button
+            key={i} type="button"
+            onMouseEnter={() => setAt(i)} onFocus={() => setAt(i)} onBlur={() => setAt(null)}
+            aria-label={`${s.label}, ${n1(s.from)} to ${n1(s.to)} seconds: ${s.what}`}
+            className={cn("absolute inset-y-0 flex items-center justify-center text-[11px] font-semibold text-white outline-none transition-[filter,opacity]", LABEL_COLOR[s.label] ?? "bg-muted", s.label === "Ask" && "text-ink", at != null && at !== i && "opacity-55", at === i && "brightness-95 ring-2 ring-inset ring-ink")}
+            style={{ left: `${(s.from / end) * 100}%`, width: `${Math.max(((s.to - s.from) / end) * 100, 2)}%` }}
+          >
             <span className="truncate px-1">{s.label}</span>
-          </div>
+          </button>
         ))}
-        <div className="absolute inset-y-0 w-0.5 bg-lime shadow-[0_0_0_1px_#0b0b0f]" style={{ left: `${(v.hookAtS / end) * 100}%` }} title={`Hook lands at ${n1(v.hookAtS)}s`} />
+        <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-lime shadow-[0_0_0_1px_#0b0b0f]" style={{ left: `${(v.hookAtS / end) * 100}%` }} />
       </div>
       <div className="mt-1 flex justify-between text-xs text-muted-foreground tabular-nums"><span>0s</span><span className="font-medium text-ink">Hook lands at {n1(v.hookAtS)}s</span><span>{Math.round(end)}s</span></div>
+      <p role="status" className="mt-2 min-h-10 rounded-lg bg-muted/60 px-3 py-2 text-sm text-ink">
+        {seg ? <><span className="font-semibold">{seg.label} · {n1(seg.from)}–{n1(seg.to)}s</span> <span className="text-muted-foreground">({n1(seg.to - seg.from)}s)</span>: {seg.what}</> : <span className="text-muted-foreground">Hover a part of the timeline to see what happens in it.</span>}
+      </p>
     </div>
   );
 }

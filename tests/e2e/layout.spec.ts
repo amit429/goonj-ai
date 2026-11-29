@@ -7,6 +7,8 @@ async function demo(page: Page) {
 }
 
 test.describe("Laptop layout", () => {
+  // They share the demo account (and one makes a report), so they run one at a time.
+  test.describe.configure({ mode: "serial" });
   test.skip(({ isMobile }) => isMobile, "Built for the web layout; mobile has its own screens");
   test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -59,4 +61,5 @@ test.describe("Laptop layout", () => {
       expect(Math.abs(t.y + t.height / 2 - (h.y + 30))).toBeLessThan(40); // on the same row
     }
   });
+
 });

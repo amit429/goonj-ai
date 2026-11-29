@@ -146,6 +146,39 @@ test.describe("Link Lab", () => {
     }
   });
 
+  test("charts answer a hover: reel bars, hook timeline, mood donut and the paired bars", async ({ page }) => {
+    test.setTimeout(150_000);
+    await openLab(page);
+    try {
+      await cleanUp(page);
+      await page.goto("/link-lab");
+      await page.getByRole("region", { name: "Try an example" }).getByRole("button").first().click();
+      await page.getByRole("button", { name: "Analyse", exact: true }).click();
+      await expect(page).toHaveURL(/\/link-lab\/[0-9a-f-]{36}/, { timeout: 30_000 });
+      const id = page.url().split("/link-lab/")[1].split("?")[0];
+      await expect(page.getByRole("region", { name: "Short answer" })).toBeVisible({ timeout: 90_000 });
+
+      await page.goto(`/link-lab/${id}?tab=metrics`);
+      const reels = page.getByRole("group", { name: /Views of their recent reels/ });
+      await reels.getByRole("button").nth(3).hover();
+      await expect(reels.getByRole("status")).toContainText(/Views[\s\S]*vs their usual/);
+
+      await page.goto(`/link-lab/${id}?tab=hook`);
+      await page.getByRole("group", { name: /How the reel is built/ }).getByRole("button", { name: /^Proof/ }).hover();
+      await expect(page.getByRole("status").filter({ hasText: /Proof · / })).toBeVisible();
+
+      await page.goto(`/link-lab/${id}?tab=comments`);
+      await page.getByLabel(/^Positive: \d+ \(\d+%\)/).focus(); // a ring: its centre is empty, so focus it as a keyboard user would
+      await expect(page.locator("svg text").filter({ hasText: "Positive" })).toBeVisible();
+
+      await page.goto(`/link-lab/${id}?tab=compare`);
+      await page.getByRole("button", { name: /^Them: / }).first().hover();
+      await expect(page.getByRole("status").filter({ hasText: /^Them / }).first()).toBeVisible();
+    } finally {
+      await cleanUp(page);
+    }
+  });
+
   test("talk to a report: switch tabs, add a point, and ask a question", async ({ page }) => {
     test.setTimeout(150_000);
     await openLab(page);

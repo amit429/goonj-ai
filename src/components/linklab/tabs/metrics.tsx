@@ -14,12 +14,12 @@ function RecentTable({ report, activeCode }: { report: ReportData; activeCode: s
   const u = report.usual!;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[560px] text-left text-sm">
+      <table className="w-full min-w-[640px] text-left text-sm [&_td:not(:first-child)]:whitespace-nowrap [&_th]:whitespace-nowrap">
         <thead className="text-xs text-muted-foreground"><tr><th className="py-2 pr-3 font-medium">Reel</th><th className="px-3 font-medium">Posted</th><th className="px-3 text-right font-medium">Views</th><th className="px-3 text-right font-medium">vs usual</th><th className="px-3 text-right font-medium">Comments</th><th className="px-3 font-medium">Hook</th><th className="pl-3 font-medium"><span className="sr-only">Open</span></th></tr></thead>
         <tbody>
           {u.recent.map((r) => (
-            <tr key={r.shortcode} className={cn("border-t border-border", r.shortcode === activeCode && "bg-violet-soft/60")}>
-              <td className="max-w-[260px] truncate py-2.5 pr-3 font-medium text-ink">{r.title}</td>
+            <tr key={r.shortcode} className={cn("border-t border-border transition-colors hover:bg-accent/50", r.shortcode === activeCode && "bg-violet-soft/60 hover:bg-violet-soft/60")}>
+              <td title={r.title} className="w-full max-w-0 truncate py-2.5 pr-3 font-medium text-ink">{r.title}</td>
               <td className="px-3 text-muted-foreground">{IST_DATE(r.takenAt)}</td>
               <td className="px-3 text-right tabular-nums">{formatCompact(r.views)}</td>
               <td className="px-3 text-right tabular-nums">{u.median ? `${n1(r.views / u.median)}×` : "—"}</td>
