@@ -172,3 +172,19 @@ export function GenericSkeleton() {
     </SkeletonPage>
   );
 }
+
+export function CalendarSkeleton() {
+  return (
+    <SkeletonPage label="Loading your calendar" className="max-w-[1200px]">
+      <div className="flex items-start gap-3 pt-1">
+        <div className="flex-1 space-y-2.5"><Skeleton className="h-8 w-44" /><Skeleton className="h-4 w-40" /></div>
+        <Skeleton className="size-12 rounded-2xl" />
+      </div>
+      <Skeleton className="mt-4 h-12 w-full rounded-2xl lg:max-w-sm" />
+      <div className="mt-4 grid grid-cols-7 gap-1.5">{Array.from({ length: 7 }, (_, i) => <Skeleton key={i} className="h-[84px] rounded-2xl" />)}</div>
+      <div className="mt-3.5 flex gap-2"><Skeleton className="h-8 w-20 rounded-full" /><Skeleton className="h-8 w-20 rounded-full" /><Skeleton className="h-8 w-24 rounded-full" /></div>
+      <Skeleton className="mt-5 h-5 w-40" />
+      <div className="mt-3 space-y-2.5">{Array.from({ length: 3 }, (_, i) => <div key={i} className="grid grid-cols-[52px_1fr] gap-3"><Skeleton className="mt-4 h-3 w-10" /><Skeleton className="h-[74px] rounded-2xl" /></div>)}</div>
+    </SkeletonPage>
+  );
+}

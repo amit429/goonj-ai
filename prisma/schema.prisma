@@ -29,24 +29,25 @@ model User {
   onboardedAt   DateTime? @map("onboarded_at") @db.Timestamptz(6)
   isDemo        Boolean   @default(false) @map("is_demo")
 
-  sessions      Session[]
-  accounts      Account[]
-  profile       CreatorProfile?
-  tracking      Competitor[]
-  threads       Thread[]
-  pending       PendingAction[]
-  trackers      Tracker[]
-  ideas         Idea[]
-  plans         Plan[]
-  todos         Todo[]
-  scripts       Script[]
-  hooks         SavedHook[]
-  reports       LinkReport[]
-  briefs        ResearchBrief[]
-  deals         Deal[]
-  dealContacts  DealContact[]
-  dealProposals DealProposal[]
-  rateCard      RateCard?
+  sessions       Session[]
+  accounts       Account[]
+  profile        CreatorProfile?
+  tracking       Competitor[]
+  threads        Thread[]
+  pending        PendingAction[]
+  trackers       Tracker[]
+  ideas          Idea[]
+  plans          Plan[]
+  todos          Todo[]
+  scripts        Script[]
+  hooks          SavedHook[]
+  reports        LinkReport[]
+  briefs         ResearchBrief[]
+  deals          Deal[]
+  calendarEvents CalendarEvent[]
+  dealContacts   DealContact[]
+  dealProposals  DealProposal[]
+  rateCard       RateCard?
 
   @@map("users")
 }
@@ -783,4 +784,38 @@ model RateCard {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("rate_cards")
+}
+
+// ─── Calendar ───────────────────────────────────────────────────────────────
+
+enum CalendarKind {
+  post
+  shoot
+  other
+}
+
+/// Something the creator plans: a post going out, a shoot, anything else. Deal dates and
+/// published reels are shown on the calendar too, but they live in their own tables.
+model CalendarEvent {
+  id          String       @id @default(uuid()) @db.Uuid
+  userId      String       @map("user_id") @db.Uuid
+  kind        CalendarKind @default(post)
+  title       String
+  /// The moment it starts. Times are read and shown in IST.
+  startsAt    DateTime     @map("starts_at") @db.Timestamptz(6)
+  durationMin Int?         @map("duration_min")
+  /// "Reel", "Story", "Carousel" for a post
+  format      String       @default("")
+  location    String       @default("")
+  note        String       @default("")
+  /// The idea this post comes from, if any
+  ideaId      String?      @map("idea_id") @db.Uuid
+  done        Boolean      @default(false)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startsAt])
+  @@map("calendar_events")
 }

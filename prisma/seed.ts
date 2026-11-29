@@ -175,12 +175,36 @@ async function seedDemoDeals(userId: string) {
   return 12;
 }
 
+/** Planned posts and shoots for the demo creator, spread over the next two weeks. Skipped if there are some already. */
+async function seedDemoCalendar(userId: string) {
+  if ((await db.calendarEvent.count({ where: { userId } })) > 0) return 0;
+  const today = new Date(Date.now() + 5.5 * 3600_000);
+  const at = (offset: number, hhmm: string) => {
+    const [h, m] = hhmm.split(":").map(Number);
+    return new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + offset, h, m) - 5.5 * 3600_000);
+  };
+  const rows: { kind: "post" | "shoot" | "other"; title: string; startsAt: Date; durationMin?: number; format?: string; location?: string; note?: string }[] = [
+    { kind: "post", title: "Train hacks part 3", startsAt: at(1, "19:30"), format: "Reel", note: "script ready" },
+    { kind: "shoot", title: "Shoot: Goa myths B-roll", startsAt: at(2, "16:00"), durationMin: 120, location: "Baga beach" },
+    { kind: "post", title: "Goa series #2 — “₹300 shack food”", startsAt: at(2, "19:30"), format: "Reel", note: "script ready · Hinglish" },
+    { kind: "post", title: "Goa series #3 — “Goa myths”", startsAt: at(5, "19:00"), format: "Reel" },
+    { kind: "shoot", title: "Shoot: Hostel food part 2", startsAt: at(6, "10:00"), durationMin: 180, location: "Old Delhi" },
+    { kind: "post", title: "Goa series #4 — budget breakdown", startsAt: at(9, "19:00"), format: "Reel" },
+    { kind: "other", title: "Call Rohan about the drone", startsAt: at(3, "11:00"), durationMin: 30 },
+    { kind: "post", title: "Story set: packing list", startsAt: at(12, "18:00"), format: "Story" },
+  ];
+  await db.calendarEvent.createMany({ data: rows.map((r) => ({ userId, kind: r.kind, title: r.title, startsAt: r.startsAt, durationMin: r.durationMin ?? null, format: r.format ?? "", location: r.location ?? "", note: r.note ?? "" })) });
+  return rows.length;
+}
+
 async function main() {
   const demo = await seedDemoUser();
   const profile = await seedDemoProfile(demo.id);
   console.log(`✓ demo user ready: ${demo.email}`);
   const deals = await seedDemoDeals(demo.id);
   console.log(deals ? `✓ ${deals} sample brand deals` : "✓ brand deals already there");
+  const events = await seedDemoCalendar(demo.id);
+  console.log(events ? `✓ ${events} sample calendar events` : "✓ calendar events already there");
   console.log(`✓ @${DEMO_ACCOUNT.handle}: ${profile.posts} posts, ${profile.competitors} tracked competitors`);
 }
 

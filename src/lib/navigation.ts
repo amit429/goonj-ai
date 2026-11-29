@@ -39,7 +39,7 @@ const SECTIONS: NavSection[] = [
       { href: "/home", label: "Home", icon: Home, ready: true },
       { href: "/ask", label: "Ask", icon: MessageCircle, ready: true },
       { href: "/ideas", label: "Ideas & scripts", icon: Lightbulb, ready: true },
-      { href: "/calendar", label: "Calendar", icon: CalendarDays, ready: false },
+      { href: "/calendar", label: "Calendar", icon: CalendarDays, ready: true },
       { href: "/deals", label: "Brand deals", icon: Briefcase, ready: true },
     ],
   },

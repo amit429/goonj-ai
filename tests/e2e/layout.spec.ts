@@ -73,7 +73,7 @@ test.describe("Laptop layout", () => {
       const firstSoon = g.findIndex((i) => i.soon);
       if (firstSoon >= 0) expect(g.slice(firstSoon).every((i) => i.soon)).toBe(true);
     }
-    expect(groups[0].map((i) => i.text.replace("Soon", ""))).toEqual(["Home", "Ask", "Ideas & scripts", "Brand deals", "Calendar"]);
+    expect(groups[0].map((i) => i.text.replace("Soon", ""))).toEqual(["Home", "Ask", "Ideas & scripts", "Calendar", "Brand deals"]);
   });
 
   test("navigating answers at once: the sidebar highlights the click and a progress bar runs while the server is slow", async ({ page }) => {
