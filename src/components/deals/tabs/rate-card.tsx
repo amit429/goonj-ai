@@ -46,16 +46,16 @@ export function RateCardTab({ items: saved, terms: savedTerms, suggestions, rese
 
   return (
     <div className="grid gap-4 xl:grid-cols-[1fr_360px]">
-      <div className="space-y-4">
+      <div className="min-w-0 space-y-4">
         <section className="surface p-5" aria-label="Rates">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold text-ink">Your rates</h2><p className="text-sm text-muted-foreground">Hold <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">Space</kbd> and say them, or type here.</p></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold text-ink">Your rates</h2><p className="text-sm text-muted-foreground"><span className="hidden lg:inline">Hold <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">Space</kbd> and say them, or type here.</span><span className="lg:hidden">Tap the mic and say them, or type here.</span></p></div>
           {heard && <p role="status" className="mt-3 rounded-xl bg-ink px-4 py-2.5 text-sm text-white">{heard}</p>}
           <ul className="mt-4 space-y-2">
             {items.map((r) => (
-              <li key={r.id} className="group grid grid-cols-[1fr_130px] items-center gap-2 sm:grid-cols-[1.2fr_150px_1fr_32px]">
-                <input aria-label="Deliverable" value={r.label} onChange={(e) => set(r.id, { label: e.target.value })} className="h-10 rounded-lg border border-border px-3 font-medium outline-none focus:border-ink" />
-                <input aria-label={`Fee for ${r.label}`} inputMode="numeric" value={r.feeInr ? r.feeInr.toLocaleString("en-IN") : ""} onChange={(e) => set(r.id, { feeInr: parseMoney(e.target.value.replace(/,/g, "")) ?? (e.target.value.trim() ? r.feeInr : null) })} placeholder="₹ fee" className="h-10 rounded-lg border border-border px-3 text-right tabular-nums outline-none focus:border-ink" />
-                <input aria-label={`Note for ${r.label}`} value={r.note} onChange={(e) => set(r.id, { note: e.target.value })} placeholder="Note (optional)" className="col-span-2 h-10 rounded-lg border border-border px-3 text-sm outline-none focus:border-ink sm:col-span-1" />
+              <li key={r.id} className="group grid grid-cols-[minmax(0,1fr)_120px] items-center gap-2 sm:grid-cols-[1.2fr_150px_1fr_32px]">
+                <input aria-label="Deliverable" value={r.label} onChange={(e) => set(r.id, { label: e.target.value })} className="h-11 min-w-0 rounded-lg border border-border px-3 font-medium outline-none focus:border-ink" />
+                <input aria-label={`Fee for ${r.label}`} inputMode="numeric" value={r.feeInr ? r.feeInr.toLocaleString("en-IN") : ""} onChange={(e) => set(r.id, { feeInr: parseMoney(e.target.value.replace(/,/g, "")) ?? (e.target.value.trim() ? r.feeInr : null) })} placeholder="₹ fee" className="h-11 min-w-0 rounded-lg border border-border px-3 text-right tabular-nums outline-none focus:border-ink" />
+                <input aria-label={`Note for ${r.label}`} value={r.note} onChange={(e) => set(r.id, { note: e.target.value })} placeholder="Note (optional)" className="col-span-2 h-11 min-w-0 rounded-lg border border-border px-3 text-sm outline-none focus:border-ink sm:col-span-1" />
                 <button aria-label={`Remove ${r.label}`} onClick={() => change(() => setItems((l) => l.filter((x) => x.id !== r.id)))} className="hidden size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-destructive sm:grid"><Trash2 className="size-4" /></button>
               </li>
             ))}

@@ -178,7 +178,7 @@ export function DealsView({ data, tab, selectedId, initialStage }: { data: Deals
 
       <nav role="tablist" aria-label="Brand deals sections" className="mt-3 flex gap-6 overflow-x-auto border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {TABS.map((t) => (
-          <Link key={t.id} href={`/deals${t.id === "pipeline" ? "" : `?tab=${t.id}`}${explicit && selected && t.id !== "rate" && t.id !== "contacts" ? `${t.id === "pipeline" ? "?" : "&"}deal=${selected.id}` : ""}`} replace scroll={false} role="tab" aria-selected={tab === t.id} className={cn("-mb-px shrink-0 border-b-2 px-1 pb-2.5 pt-1 text-sm font-semibold transition-colors", tab === t.id ? "border-ink text-ink" : "border-transparent text-muted-foreground hover:text-ink")}>
+          <Link key={t.id} href={`/deals${t.id === "pipeline" ? "" : `?tab=${t.id}`}${explicit && selected && t.id !== "rate" && t.id !== "contacts" ? `${t.id === "pipeline" ? "?" : "&"}deal=${selected.id}` : ""}`} replace scroll={false} role="tab" aria-selected={tab === t.id} className={cn("-mb-px shrink-0 border-b-2 px-1 pb-2.5 pt-1 text-sm font-semibold transition-colors", t.id === "table" && "max-lg:hidden", tab === t.id ? "border-ink text-ink" : "border-transparent text-muted-foreground hover:text-ink")}>
             {t.label}{tab === t.id && <span className="sr-only"> (selected)</span>}
           </Link>
         ))}
@@ -222,7 +222,10 @@ export function DealsView({ data, tab, selectedId, initialStage }: { data: Deals
           )
         )}
         {tab === "table" && (
-          <div className={SPLIT}><div className="min-w-0"><TableTab deals={deals} selectedId={selected?.id ?? null} initialStage={initialStage} onSelect={(id) => go({ deal: id })} /></div>{panel && !phone && <Side explicit={explicit}>{panel}</Side>}</div>
+          <>
+          <div className="lg:hidden"><DealList deals={deals} selectedId={explicit ? selected?.id ?? null : null} highlight={highlight} searching={searching} onCloseSearch={() => setSearching(false)} onSelect={(id) => go({ deal: id })} /></div>
+          <div className={cn(SPLIT, "hidden lg:grid")}><div className="min-w-0"><TableTab deals={deals} selectedId={selected?.id ?? null} initialStage={initialStage} onSelect={(id) => go({ deal: id })} /></div>{panel && !phone && <Side explicit={explicit}>{panel}</Side>}</div>
+          </>
         )}
         {tab === "payments" && (
           <div className={SPLIT}><div className="min-w-0"><PaymentsTab deals={deals} onOpen={(id) => go({ tab: "pipeline", deal: id })} /></div>{panel && !phone && <Side explicit={explicit}>{panel}</Side>}</div>

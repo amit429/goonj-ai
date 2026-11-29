@@ -227,7 +227,7 @@ export function ReportView({ initial, tab, me, diagnostics = false }: { initial:
         <p className="text-sm text-muted-foreground">Drop any profile, reel or post. Say what you want to know. Get a report on exactly those points.</p>
       </header>
 
-      <LinkBar url={url} onUrl={(v) => { setUrl(v); setBarError(null); }} onAnalyse={() => void analyse()} busy={barBusy} points={points} onPoints={setPoints} questions={questions} onQuestions={setQuestions} error={barError} actionLabel={sameLink && changed ? "Update" : "Analyse"} />
+      <LinkBar compact url={url} onUrl={(v) => { setUrl(v); setBarError(null); }} onAnalyse={() => void analyse()} busy={barBusy} points={points} onPoints={setPoints} questions={questions} onQuestions={setQuestions} error={barError} actionLabel={sameLink && changed ? "Update" : "Analyse"} />
 
       {note && (
         <p role="status" aria-live="polite" className={cn("mt-4 flex flex-wrap items-start gap-x-3 gap-y-1 rounded-xl px-4 py-3 text-sm", note.bad ? "bg-destructive-soft text-destructive" : "bg-ink text-white")}>

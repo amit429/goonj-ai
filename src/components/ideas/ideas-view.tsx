@@ -159,7 +159,7 @@ export function IdeasView({ data, tab }: { data: BoardData; tab: IdeasTab }) {
             </div>
           )}
         </div>
-        <nav role="tablist" aria-label="Ideas sections" className="flex max-w-full gap-1 overflow-x-auto rounded-2xl bg-white p-1 ring-1 ring-border sm:inline-flex">
+        <nav role="tablist" aria-label="Ideas sections" className="flex max-w-full gap-1 overflow-x-auto rounded-2xl bg-white p-1 ring-1 ring-border [scrollbar-width:none] sm:inline-flex [&::-webkit-scrollbar]:hidden">
           {TABS.map((t) => (
             <Link key={t.id} href={t.id === "board" ? "/ideas" : `/ideas?tab=${t.id}`} replace scroll={false} role="tab" aria-selected={tab === t.id}
               className={cn("flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all", tab === t.id ? `${t.active} shadow-sm` : "text-muted-foreground hover:bg-accent hover:text-ink")}>
@@ -184,7 +184,7 @@ export function IdeasView({ data, tab }: { data: BoardData; tab: IdeasTab }) {
           ) : (
             <DndContext id="ideas-board" sensors={sensors} collisionDetection={collide} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={endDrag}>
               <div className="grid gap-4 2xl:grid-cols-[1fr_360px]">
-                <div className="grid gap-3 sm:grid-cols-2 lg:h-[clamp(480px,calc(100dvh-250px),1100px)] lg:grid-cols-4">
+                <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:h-[clamp(480px,calc(100dvh-250px),1100px)] lg:grid-cols-4 max-sm:[&>*]:w-[86%] max-sm:[&>*]:shrink-0 max-sm:[&>*]:snap-center [&::-webkit-scrollbar]:hidden">
                   {IDEA_STATUSES.map((status) => (
                     <Column
                       key={status}
