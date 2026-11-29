@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Download, Mic } from "lucide-react";
+import { Download } from "lucide-react";
 import { BestTimeCard } from "@/components/home/best-time-card";
 import { KpiCard } from "@/components/home/kpi-card";
 import { ForYouFeed, WeekCard, type FeedLink } from "@/components/home/mobile-home";
+import { NewVoiceNote } from "@/components/home/new-voice-note";
 import { PhoneHeader, QuickChips } from "@/components/home/phone-header";
 import { Rise } from "@/components/motion/rise";
 import { BrandDealsCard, IdeasPipelineCard, TrackersCard, UpNextCard } from "@/components/home/module-cards";
@@ -93,9 +94,7 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
                 <Download /> Export
               </a>
             </Button>
-            <Button className="h-10 rounded-xl" disabled title="Voice notes arrive with Ask">
-              <Mic /> New voice note
-            </Button>
+            <NewVoiceNote />
           </div>
         </header>
 
@@ -142,7 +141,7 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
             unit="%"
             spark={kpis.saves.spark}
             days={range}
-            footnote={kpis.saves.posts ? `Public saves on ${kpis.saves.posts} posts` : "Not shown for these posts"}
+            footnote={kpis.saves.posts ? `Public saves on ${kpis.saves.posts} post${kpis.saves.posts === 1 ? "" : "s"}` : "Not shown for these posts"}
           /></Rise>
         </section>
 

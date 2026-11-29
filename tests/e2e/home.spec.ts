@@ -64,4 +64,14 @@ test.describe("home dashboard", () => {
     // The desktop black bar is not on a phone.
     await expect(page.getByText("Ask this page anything").filter({ visible: true })).toHaveCount(0);
   });
+
+  test("New voice note is a working button that starts the microphone", async ({ page, isMobile }) => {
+    test.skip(!!isMobile, "laptop header");
+    await openDemo(page);
+    const button = page.getByRole("button", { name: "New voice note" });
+    await expect(button).toBeEnabled();
+    await button.click();
+    // The black bar starts listening, or says why it cannot (no microphone in the test browser).
+    await expect(page.getByText(/Listening|Microphone|Didn't catch|can't record|Voice needs/).first()).toBeVisible({ timeout: 10_000 });
+  });
 });
