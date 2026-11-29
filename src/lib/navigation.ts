@@ -32,7 +32,7 @@ export type NavSection = {
   items: NavItem[];
 };
 
-export const NAV_SECTIONS: NavSection[] = [
+const SECTIONS: NavSection[] = [
   {
     title: "Workspace",
     items: [
@@ -63,6 +63,12 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
 ];
+
+/** Within each category, pages that are open come first and "Soon" ones follow; order is otherwise kept. */
+export const NAV_SECTIONS: NavSection[] = SECTIONS.map((s) => ({
+  ...s,
+  items: [...s.items.filter((i) => i.ready), ...s.items.filter((i) => !i.ready)],
+}));
 
 /** Bottom tabs on phones (from the mobile design). */
 export const MOBILE_TABS: NavItem[] = ["/home", "/insights", "/calendar", "/deals"].map(

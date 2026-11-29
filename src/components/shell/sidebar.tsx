@@ -26,7 +26,7 @@ function NavRow({ item, active }: { item: NavItem; active: boolean }) {
     </>
   );
 
-  const base = "flex h-10 items-center gap-3 rounded-xl px-3 text-[15px] transition-colors";
+  const base = "flex h-10 items-center gap-3 rounded-xl px-3 text-[15px] transition-colors [@media(max-height:960px)]:h-9";
 
   if (!item.ready) {
     return (
@@ -75,7 +75,7 @@ export function Sidebar({ user, mode }: { user: ShellUser; mode: Mode }) {
 
       <UserMenu user={user} />
 
-      <nav aria-label="Workspace" className="mt-4 flex-1 space-y-5 overflow-y-auto pr-1">
+      <nav aria-label="Workspace" className="mt-4 flex-1 space-y-5 overflow-y-auto pr-1 [@media(max-height:960px)]:space-y-3.5">
         {NAV_SECTIONS.map((section) => (
           <div key={section.title}>
             <p className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">

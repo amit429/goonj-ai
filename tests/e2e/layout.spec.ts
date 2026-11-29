@@ -62,4 +62,17 @@ test.describe("Laptop layout", () => {
     }
   });
 
+
+  test("in each sidebar category the open pages come first and the Soon ones follow", async ({ page }) => {
+    await demo(page);
+    const groups = await page.getByRole("navigation", { name: "Workspace" }).locator("ul").evaluateAll((uls) =>
+      uls.map((ul) => [...ul.querySelectorAll("li")].map((li) => ({ text: li.textContent ?? "", soon: /Soon/.test(li.textContent ?? "") }))),
+    );
+    expect(groups).toHaveLength(3);
+    for (const g of groups) {
+      const firstSoon = g.findIndex((i) => i.soon);
+      if (firstSoon >= 0) expect(g.slice(firstSoon).every((i) => i.soon)).toBe(true);
+    }
+    expect(groups[0].map((i) => i.text.replace("Soon", ""))).toEqual(["Home", "Ask", "Ideas & scripts", "Brand deals", "Calendar"]);
+  });
 });
