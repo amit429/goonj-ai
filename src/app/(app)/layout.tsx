@@ -2,6 +2,8 @@ import { AskProvider } from "@/components/ask/ask-provider";
 import { VoiceTargetProvider } from "@/components/voice/voice-target";
 import { VoiceBar } from "@/components/voice/voice-bar";
 import { MobileHeader, MobileTabs } from "@/components/shell/mobile-nav";
+import { MotionProvider } from "@/components/motion/motion-provider";
+import { NavProgress } from "@/components/motion/nav-progress";
 import { Sidebar } from "@/components/shell/sidebar";
 import type { ShellUser } from "@/components/shell/user-menu";
 import { modeOf } from "@/lib/capabilities";
@@ -23,8 +25,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const shellUser: ShellUser = { name: user.name, email: user.email, isDemo: user.isDemo };
 
   return (
+    <MotionProvider>
     <AskProvider>
     <VoiceTargetProvider>
+    <NavProgress />
     <div className="min-h-dvh lg:flex lg:gap-4 lg:p-3 print:block print:p-0">
       <div className="hidden lg:block print:hidden">
         <Sidebar user={shellUser} mode={modeOf(capabilities)} diagnostics={env.DIAGNOSTICS_ENABLED} />
@@ -36,5 +40,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     </div>
     </VoiceTargetProvider>
     </AskProvider>
+    </MotionProvider>
   );
 }

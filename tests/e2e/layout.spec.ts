@@ -75,4 +75,32 @@ test.describe("Laptop layout", () => {
     }
     expect(groups[0].map((i) => i.text.replace("Soon", ""))).toEqual(["Home", "Ask", "Ideas & scripts", "Brand deals", "Calendar"]);
   });
+
+  test("navigating answers at once: the sidebar highlights the click and a progress bar runs while the server is slow", async ({ page }) => {
+    await demo(page);
+    // Make every page request slow, like a busy server.
+    await page.route(/_rsc=/, async (route) => {
+      await new Promise((r) => setTimeout(r, 1500));
+      await route.continue();
+    });
+    await page.getByRole("link", { name: "Ideas & scripts" }).click();
+    await expect(page.getByRole("link", { name: "Ideas & scripts" })).toHaveAttribute("aria-current", "page", { timeout: 800 });
+    await expect(page.getByTestId("nav-progress")).toBeVisible({ timeout: 800 });
+    await expect(page).toHaveURL(/\/ideas/, { timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: "Ideas & scripts", level: 1 })).toBeVisible();
+    await expect(page.getByTestId("nav-progress")).toHaveCount(0, { timeout: 5000 });
+  });
+
+  test("every route has a loading skeleton", async () => {
+    const { readdirSync, statSync, existsSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const root = join(process.cwd(), "src/app/(app)");
+    const missing: string[] = [];
+    const walk = (dir: string) => {
+      if (existsSync(join(dir, "page.tsx")) && !existsSync(join(dir, "loading.tsx"))) missing.push(dir.replace(root, "") || "/");
+      for (const name of readdirSync(dir)) if (statSync(join(dir, name)).isDirectory()) walk(join(dir, name));
+    };
+    walk(root);
+    expect(missing).toEqual([]);
+  });
 });

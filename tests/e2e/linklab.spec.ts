@@ -8,6 +8,8 @@ async function openLab(page: Page) {
 }
 
 async function say(page: Page, text: string) {
+  // The page takes over the voice bar once it has loaded; typing before that would go to Ask.
+  await expect(page.getByText("Ask this page anything")).toHaveCount(0);
   await page.getByRole("button", { name: "Type instead" }).click();
   await page.getByRole("textbox", { name: /./ }).last().fill(text);
   await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -16,12 +18,14 @@ async function say(page: Page, text: string) {
 /** Delete every report and the ideas these tests make, so the shared demo account stays as it was. */
 async function cleanUp(page: Page) {
   await page.goto("/link-lab");
+  await expect(page.getByRole("heading", { name: "Link Lab", level: 1 })).toBeVisible();
   const del = page.getByRole("button", { name: /^Delete report/ });
   while (await del.count()) {
     await del.first().click({ force: true });
     await page.waitForTimeout(500);
   }
   await page.goto("/ideas");
+  await expect(page.getByRole("heading", { name: "Ideas & scripts", level: 1 })).toBeVisible();
   const mine = page.locator("[data-idea]").filter({ hasText: /^(My take on|Answer):/ });
   while (await mine.count()) {
     await mine.first().getByRole("button", { name: /^Options for/ }).click();
@@ -168,8 +172,11 @@ test.describe("Link Lab", () => {
       await expect(page.getByRole("status").filter({ hasText: /Proof · / })).toBeVisible();
 
       await page.goto(`/link-lab/${id}?tab=comments`);
-      await page.getByLabel(/^Positive: \d+ \(\d+%\)/).focus(); // a ring: its centre is empty, so focus it as a keyboard user would
-      await expect(page.locator("svg text").filter({ hasText: "Positive" })).toBeVisible();
+      // A ring: its centre is empty, so focus it as a keyboard user would (retried until the page is interactive).
+      await expect(async () => {
+        await page.getByLabel(/^Positive: \d+ \(\d+%\)/).focus();
+        await expect(page.locator("svg text").filter({ hasText: "Positive" })).toBeVisible({ timeout: 500 });
+      }).toPass({ timeout: 10_000 });
 
       await page.goto(`/link-lab/${id}?tab=compare`);
       await page.getByRole("button", { name: /^Them: / }).first().hover();

@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
+import { motion } from "motion/react";
 import { usePathname } from "next/navigation";
 import { Logo } from "@/components/brand/logo";
 import { NAV_SECTIONS, type NavItem } from "@/lib/navigation";
@@ -12,7 +14,7 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function NavRow({ item, active }: { item: NavItem; active: boolean }) {
+function NavRow({ item, active, onNavigate }: { item: NavItem; active: boolean; onNavigate: (href: string) => void }) {
   const Icon = item.icon;
   const content = (
     <>
@@ -44,12 +46,11 @@ function NavRow({ item, active }: { item: NavItem; active: boolean }) {
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
-      className={cn(
-        base,
-        active ? "bg-violet-soft font-medium text-ink" : "text-ink/80 hover:bg-accent hover:text-ink",
-      )}
+      onClick={() => onNavigate(item.href)}
+      className={cn(base, "relative", active ? "font-medium text-ink" : "text-ink/80 hover:bg-accent hover:text-ink")}
     >
-      {content}
+      {active && <motion.span layoutId="nav-pill" aria-hidden className="absolute inset-0 rounded-xl bg-violet-soft" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+      <span className="relative z-10 flex flex-1 items-center gap-3">{content}</span>
     </Link>
   );
 }
@@ -62,6 +63,9 @@ const MODE_COPY: Record<Mode, { title: string; body: string; dot: string }> = {
 
 export function Sidebar({ user, mode, diagnostics = false }: { user: ShellUser; mode: Mode; diagnostics?: boolean }) {
   const pathname = usePathname();
+  // The clicked page lights up at once; it stops counting when the address changes.
+  const [clicked, setClicked] = useState<{ href: string; from: string } | null>(null);
+  const current = clicked && clicked.from === pathname ? clicked.href : pathname;
   const modeCopy = MODE_COPY[mode];
 
   return (
@@ -84,7 +88,7 @@ export function Sidebar({ user, mode, diagnostics = false }: { user: ShellUser; 
             <ul className="space-y-0.5">
               {section.items.map((item) => (
                 <li key={item.href}>
-                  <NavRow item={item} active={isActive(pathname, item.href)} />
+                  <NavRow item={item} active={isActive(current, item.href)} onNavigate={(href) => setClicked({ href, from: pathname })} />
                 </li>
               ))}
             </ul>

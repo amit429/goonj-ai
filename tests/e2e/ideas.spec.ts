@@ -8,6 +8,8 @@ async function openIdeas(page: Page, path = "/ideas") {
 }
 
 async function say(page: Page, text: string) {
+  // The page takes over the voice bar once it has loaded; typing before that would go to Ask.
+  await expect(page.getByText("Ask this page anything")).toHaveCount(0);
   await page.getByRole("button", { name: "Type instead" }).click();
   await page.getByRole("textbox", { name: /./ }).last().fill(text);
   await page.getByRole("button", { name: "Send", exact: true }).click();

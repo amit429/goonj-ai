@@ -8,6 +8,8 @@ async function openResearch(page: Page) {
 }
 
 async function say(page: Page, text: string) {
+  // The page takes over the voice bar once it has loaded; typing before that would go to Ask.
+  if (!page.url().includes("/ask")) await expect(page.getByText("Ask this page anything")).toHaveCount(0); // Ask itself keeps the default bar
   await page.getByRole("button", { name: "Type instead" }).click();
   await page.getByRole("textbox", { name: /./ }).last().fill(text);
   await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -17,6 +19,8 @@ async function say(page: Page, text: string) {
 async function cleanUp(page: Page) {
   await page.goto("/research");
   for (let i = 0; i < 30; i++) {
+    // Wait for the page itself: counting the list before it has arrived would end the clean-up early.
+    await expect(page.getByRole("complementary", { name: "Your briefs" })).toBeVisible();
     const first = page.getByRole("complementary", { name: "Your briefs" }).getByRole("link").filter({ hasNot: page.getByText("New research") }).nth(0);
     const items = page.getByRole("complementary", { name: "Your briefs" }).locator("li a");
     if ((await items.count()) === 0) break;
@@ -26,6 +30,7 @@ async function cleanUp(page: Page) {
     void first;
   }
   await page.goto("/ideas");
+  await expect(page.getByRole("heading", { name: "Ideas & scripts", level: 1 })).toBeVisible();
   const mine = page.locator("[data-idea]").filter({ hasText: /^(Explained:|One thing creators miss:)/ });
   while (await mine.count()) {
     await mine.first().getByRole("button", { name: /^Options for/ }).click();

@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "motion/react";
 import { Check, Loader2, Undo2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -9,7 +10,7 @@ export type Applied = { id: string; lines: string[]; warnings: string[] };
 /** What Goonj understood, to check before anything is written. Saying "haan" or "nahi" works too. */
 export function ProposalCard({ proposal, busy, onApply, onDiscard }: { proposal: Proposal; busy: boolean; onApply: () => void; onDiscard: () => void }) {
   return (
-    <section role="region" aria-label="Goonj understood" className="sticky top-2 z-30 rounded-2xl border border-lime bg-white p-4 shadow-xl ring-1 ring-ink/5">
+    <motion.section initial={{ opacity: 0, y: -10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} role="region" aria-label="Goonj understood" className="sticky top-2 z-30 rounded-2xl border border-lime bg-white p-4 shadow-xl ring-1 ring-ink/5">
       <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Goonj understood</p>
       <p className="mt-1 text-sm italic text-muted-foreground">“{proposal.said.length > 140 ? `${proposal.said.slice(0, 140)}…` : proposal.said}”</p>
       <ul className="mt-3 space-y-1.5">
@@ -21,13 +22,13 @@ export function ProposalCard({ proposal, busy, onApply, onDiscard }: { proposal:
         <button onClick={onDiscard} disabled={busy} className="inline-flex items-center gap-1.5 rounded-xl border border-border px-4 py-2.5 text-sm font-medium hover:bg-accent disabled:opacity-60"><X className="size-4" />Discard</button>
         <span className="text-xs text-muted-foreground">or say “haan” / “nahi”</span>
       </div>
-    </section>
+    </motion.section>
   );
 }
 
 export function AppliedCard({ applied, busy, onUndo, onDismiss }: { applied: Applied; busy: boolean; onUndo: () => void; onDismiss: () => void }) {
   return (
-    <section role="status" aria-live="polite" className={cn("rounded-2xl bg-ink p-4 text-white")}>
+    <motion.section initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} role="status" aria-live="polite" className={cn("rounded-2xl bg-ink p-4 text-white")}>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 font-semibold"><Check className="size-4 text-lime" />Saved</p>
@@ -37,6 +38,6 @@ export function AppliedCard({ applied, busy, onUndo, onDismiss }: { applied: App
         <button onClick={onUndo} disabled={busy} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/30 px-3 py-1.5 text-sm font-medium hover:bg-white/10 disabled:opacity-60">{busy ? <Loader2 className="size-3.5 animate-spin" /> : <Undo2 className="size-3.5" />}Undo</button>
         <button aria-label="Dismiss" onClick={onDismiss} className="shrink-0 text-white/60 hover:text-white"><X className="size-4" /></button>
       </div>
-    </section>
+    </motion.section>
   );
 }

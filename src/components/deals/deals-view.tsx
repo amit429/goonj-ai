@@ -7,6 +7,7 @@ import { Download, Loader2, Mic, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { applyDealProposal, createDeal, discardDealProposal, proposeDeals, undoDealProposal } from "@/actions/deals";
 import { Empty } from "@/components/deals/bits";
+import { Rise, SlideIn } from "@/components/motion/rise";
 import { DealPanel } from "@/components/deals/deal-panel";
 import { DealsArt } from "@/components/deals/deals-art";
 import { Pipeline } from "@/components/deals/pipeline";
@@ -147,7 +148,7 @@ export function DealsView({ data, tab, selectedId, initialStage }: { data: Deals
     { label: "Win rate", value: stats.winRate.pct != null ? `${stats.winRate.pct}%` : "—", sub: stats.winRate.pct != null ? "last 90 days" : "no deals decided yet" },
   ], [stats]);
 
-  const panel = selected && tab !== "rate" && tab !== "contacts" ? <DealPanel key={selected.id} deal={selected} onClose={() => go({ deal: null })} /> : null;
+  const panel = selected && tab !== "rate" && tab !== "contacts" ? <SlideIn key={selected.id}><DealPanel deal={selected} onClose={() => go({ deal: null })} /></SlideIn> : null;
 
   return (
     <div className="mx-auto max-w-[2000px] pb-56">
@@ -173,8 +174,8 @@ export function DealsView({ data, tab, selectedId, initialStage }: { data: Deals
       </nav>
 
       <div className={cn("mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4", (tab === "payments" || tab === "contacts" || tab === "rate") && "hidden")}>
-        {kpis.map((k) => (
-          <div key={k.label} className="surface px-5 py-3.5"><p className="text-sm text-muted-foreground">{k.label}</p><p className="mt-0.5 text-[28px] font-bold leading-tight tabular-nums text-ink">{k.value}</p><p className="text-sm text-muted-foreground">{k.sub}</p></div>
+        {kpis.map((k, i) => (
+          <Rise key={k.label} index={i} className="surface px-5 py-3.5"><p className="text-sm text-muted-foreground">{k.label}</p><p className="mt-0.5 text-[28px] font-bold leading-tight tabular-nums text-ink">{k.value}</p><p className="text-sm text-muted-foreground">{k.sub}</p></Rise>
         ))}
       </div>
 

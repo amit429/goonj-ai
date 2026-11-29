@@ -4,6 +4,7 @@ import { Download, Mic } from "lucide-react";
 import { BestTimeCard } from "@/components/home/best-time-card";
 import { KpiCard } from "@/components/home/kpi-card";
 import { ForYouFeed, WeekCard } from "@/components/home/mobile-home";
+import { Rise } from "@/components/motion/rise";
 import { BrandDealsCard, IdeasPipelineCard, TrackersCard, UpNextCard } from "@/components/home/module-cards";
 import { daysUntil } from "@/lib/deals/money";
 import { dealStats } from "@/lib/deals/stats";
@@ -113,7 +114,7 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
         <KeyStatusBanner capabilities={capabilities} />
 
         <section className="grid grid-cols-2 gap-4 xl:grid-cols-4" aria-label="This period">
-          <KpiCard
+          <Rise index={0} className="grid"><KpiCard
             label="Followers"
             value={data.account.followers.toLocaleString("en-IN")}
             change={kpis.followers.change}
@@ -126,8 +127,8 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
                 ? `${kpis.followers.delta >= 0 ? "+" : "−"}${Math.abs(kpis.followers.delta).toLocaleString("en-IN")} vs ${period}`
                 : "Tracking starts today"
             }
-          />
-          <KpiCard
+          /></Rise>
+          <Rise index={1} className="grid"><KpiCard
             label="Avg reel views"
             value={formatCompact(kpis.reelViews.value)}
             change={kpis.reelViews.change}
@@ -135,8 +136,8 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
             spark={kpis.reelViews.spark}
             days={range}
             footnote={`Usual: ${formatCompact(kpis.reelViews.usual)}`}
-          />
-          <KpiCard
+          /></Rise>
+          <Rise index={2} className="grid"><KpiCard
             label="Engagement rate"
             value={engagement != null ? `${(engagement * 100).toFixed(1)}%` : "—"}
             change={kpis.engagement.change}
@@ -145,8 +146,8 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
             days={range}
             sparkKind="pct"
             footnote="Likes + comments ÷ views"
-          />
-          <KpiCard
+          /></Rise>
+          <Rise index={3} className="grid"><KpiCard
             label="Saves"
             value={kpis.saves.value != null ? kpis.saves.value.toLocaleString("en-IN") : "—"}
             change={kpis.saves.change}
@@ -154,25 +155,25 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
             spark={kpis.saves.spark}
             days={range}
             footnote={kpis.saves.posts ? `Public saves on ${kpis.saves.posts} posts` : "Not shown for these posts"}
-          />
+          /></Rise>
         </section>
 
         <section className="grid grid-cols-12 gap-4">
-          <div className="col-span-12 grid 2xl:col-span-5">
+          <Rise index={4} className="col-span-12 grid 2xl:col-span-5">
             <ViewsCard key={range} series={data.views} initialRange={range} />
-          </div>
-          <div className="col-span-7 grid 2xl:col-span-4">
+          </Rise>
+          <Rise index={5} className="col-span-7 grid 2xl:col-span-4">
             <BestTimeCard heatmap={data.heatmap} bestWindow={data.bestWindow} days={data.patternDays} />
-          </div>
-          <div className="col-span-5 grid 2xl:col-span-3">
+          </Rise>
+          <Rise index={6} className="col-span-5 grid 2xl:col-span-3">
             <TrackersCard />
-          </div>
+          </Rise>
         </section>
 
         <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <IdeasPipelineCard counts={pipeline} next={nextUp} />
-          <UpNextCard items={upNext} />
-          <div className="md:col-span-2 xl:col-span-1 [&>*]:h-full"><BrandDealsCard summary={dealsSummary} /></div>
+          <Rise index={7} className="grid"><IdeasPipelineCard counts={pipeline} next={nextUp} /></Rise>
+          <Rise index={8} className="grid"><UpNextCard items={upNext} /></Rise>
+          <Rise index={9} className="grid md:col-span-2 xl:col-span-1 [&>*]:h-full"><BrandDealsCard summary={dealsSummary} /></Rise>
         </section>
 
         <p className="text-right text-xs text-muted-foreground">
