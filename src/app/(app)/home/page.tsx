@@ -5,6 +5,10 @@ import { BestTimeCard } from "@/components/home/best-time-card";
 import { KpiCard } from "@/components/home/kpi-card";
 import { ForYouFeed, WeekCard } from "@/components/home/mobile-home";
 import { BrandDealsCard, IdeasPipelineCard, TrackersCard, UpNextCard } from "@/components/home/module-cards";
+import { daysUntil } from "@/lib/deals/money";
+import { dealStats } from "@/lib/deals/stats";
+import { isOpen } from "@/lib/deals/types";
+import { loadDeals } from "@/server/deals/queries";
 import { RangeSelect } from "@/components/home/range-select";
 import { ViewsCard } from "@/components/home/views-card";
 import { KeyStatusBanner } from "@/components/shell/key-status-banner";
@@ -41,6 +45,15 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
   const { kpis } = data;
   const grouped = await db.idea.groupBy({ by: ["status"], where: { userId: user.id }, _count: true });
   const pipeline = { idea: 0, scripting: 0, ready: 0, posted: 0, ...Object.fromEntries(grouped.map((g) => [g.status, g._count])) };
+  const deals = await loadDeals(user.id);
+  const ds = dealStats(deals);
+  const dealsSummary = { confirmedInr: ds.confirmedThisMonth.inr, confirmedCount: ds.confirmedThisMonth.count, openInr: ds.openPipeline.inr, openCount: ds.openPipeline.count, awaitingInr: ds.awaiting.inr, awaitingCount: ds.awaiting.count };
+  // Dates that matter in the next two weeks: deliverables, next steps, payments due.
+  const upNext = deals.filter((d) => isOpen(d.step)).flatMap((d) => [
+    ...d.milestones.filter((m) => !m.done && m.dueOn).map((m) => ({ on: m.dueOn!, text: `${d.brand}: ${m.title}`, href: `/deals?deal=${d.id}` })),
+    ...(d.nextActionOn ? [{ on: d.nextActionOn, text: `${d.brand}: ${d.nextAction || "next step"}`, href: `/deals?deal=${d.id}` }] : []),
+    ...d.payments.filter((p) => p.status !== "received" && p.dueOn).map((p) => ({ on: p.dueOn!, text: `${d.brand}: payment due`, href: `/deals?tab=payments&deal=${d.id}` })),
+  ]).filter((i) => daysUntil(i.on) >= -1 && daysUntil(i.on) <= 14).sort((a, b) => a.on.localeCompare(b.on)).slice(0, 4);
   const nextUp = await db.idea.findFirst({ where: { userId: user.id, status: "ready" }, orderBy: { createdAt: "desc" }, select: { id: true, title: true } });
   const engagement = kpis.engagement.value;
   const period = range === 7 ? "last week" : `previous ${range} days`;
@@ -153,8 +166,8 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
 
         <section className="grid grid-cols-3 gap-4">
           <IdeasPipelineCard counts={pipeline} next={nextUp} />
-          <UpNextCard />
-          <BrandDealsCard />
+          <UpNextCard items={upNext} />
+          <BrandDealsCard summary={dealsSummary} />
         </section>
 
         <p className="text-right text-xs text-muted-foreground">

@@ -126,10 +126,61 @@ async function seedDemoProfile(userId: string) {
   return { posts: posts.length, competitors: KABIR_COMPETITORS.length };
 }
 
+/** Sample brand deals for the demo creator, like the design's pipeline. Skipped if the demo account already has deals. */
+async function seedDemoDeals(userId: string) {
+  if ((await db.deal.count({ where: { userId } })) > 0) return 0;
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000);
+  const dateOnly = (offset: number) => new Date(`${new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)}T00:00:00Z`);
+  const contact = async (brand: string, name: string, role: string) =>
+    db.dealContact.upsert({ where: { userId_brandKey_name: { userId, brandKey: brand.toLowerCase().replace(/[^a-z0-9]/g, ""), name } }, create: { userId, brand, brandKey: brand.toLowerCase().replace(/[^a-z0-9]/g, ""), name, role, lastContactOn: dateOnly(-1) }, update: {} });
+  const priya = await contact("boAt", "Priya S.", "Brand marketing");
+  const ankit = await contact("Zostel", "Ankit R.", "Partnerships");
+  const neha = await contact("Cleartrip", "Neha K.", "Influencer marketing");
+
+  const make = (brand: string, d: Omit<Prisma.DealUncheckedCreateInput, "userId" | "brand" | "brandKey">) =>
+    db.deal.create({ data: { userId, brand, brandKey: brand.toLowerCase().replace(/[^a-z0-9]/g, ""), ...d } });
+
+  await make("Wildcraft", { step: "lead", scope: "Bag review", source: "inbound", warmth: "warm", updatedAt: day(-1), notes: "Came in on DM." });
+  await make("Ixigo", { step: "lead", scope: "Ask sent", source: "outbound", warmth: "cold", updatedAt: day(-5) });
+  await make("Zostel", { step: "talks", scope: "2 reels", feeInr: 40_000, feeMaxInr: 45_000, source: "inbound", warmth: "warm", contactId: ankit.id, nextAction: "reply", nextActionOn: dateOnly(3) });
+  await make("Cleartrip", { step: "talks", scope: "1 reel + story", feeInr: 40_000, source: "outbound", warmth: "warm", contactId: neha.id, nextAction: "call", nextActionOn: dateOnly(5) });
+  const boat = await make("boAt", {
+    step: "draft", title: "Airdopes travel edit", scope: "1 reel + 2 stories", feeInr: 60_000, source: "inbound", warmth: "warm", contactId: priya.id,
+    usageRights: "30 days, organic + paid", exclusivity: "No audio brands, 15 days", paymentTerms: "50% advance, balance in 30 days", confirmedAt: day(-4),
+  });
+  await db.dealPayment.createMany({ data: [
+    { dealId: boat.id, kind: "advance", amountInr: 30_000, status: "received", receivedOn: dateOnly(-3) },
+    { dealId: boat.id, kind: "balance", amountInr: 30_000, status: "invoiced", invoiceNo: "016", invoicedOn: dateOnly(-1), dueOn: dateOnly(20) },
+  ] });
+  await db.dealMilestone.createMany({ data: [
+    { dealId: boat.id, title: "Script approved by brand", done: true, doneOn: dateOnly(-1), dueOn: dateOnly(-1), position: 0 },
+    { dealId: boat.id, title: "Reel draft", dueOn: dateOnly(3), position: 1 },
+    { dealId: boat.id, title: "2 stories", dueOn: dateOnly(11), position: 2 },
+    { dealId: boat.id, title: "Go live + share insights", dueOn: dateOnly(11), position: 3 },
+  ] });
+  await db.dealEvent.createMany({ data: [
+    { dealId: boat.id, userId, at: day(-5), kind: "created", text: "Added by voice: “boAt ne 60K offer kiya, 1 reel 2 stories”", said: "boAt ne 60K offer kiya, 1 reel 2 stories" },
+    { dealId: boat.id, userId, at: day(-3), kind: "payment", text: "₹30,000 advance received" },
+    { dealId: boat.id, userId, at: day(-1), kind: "milestone", text: "Brand approved script v2" },
+  ] });
+  const uber = await make("Uber", { step: "confirmed", scope: "1 reel", feeInr: 55_000, source: "outbound", warmth: "hot", confirmedAt: day(-6), nextAction: "shoot", nextActionOn: dateOnly(13) });
+  await db.dealEvent.create({ data: { dealId: uber.id, userId, at: day(-6), kind: "stage", text: "Moved to Confirmed" } });
+  const mama = await make("Mamaearth", { step: "live", scope: "1 reel", feeInr: 45_000, source: "inbound", confirmedAt: day(-20) });
+  await db.dealPayment.create({ data: { dealId: mama.id, kind: "full", amountInr: 45_000, status: "invoiced", invoiceNo: "015", invoicedOn: dateOnly(-2) } });
+  await make("Skybags", { step: "paid", scope: "1 reel", feeInr: 40_000, source: "inbound", confirmedAt: day(-45), closedAt: day(-17) }).then((d) => db.dealPayment.create({ data: { dealId: d.id, kind: "full", amountInr: 40_000, status: "received", receivedOn: dateOnly(-17) } }));
+  await make("Swiggy", { step: "paid", scope: "Story set", feeInr: 30_000, source: "outbound", confirmedAt: day(-40), closedAt: day(-26) }).then((d) => db.dealPayment.create({ data: { dealId: d.id, kind: "full", amountInr: 30_000, status: "received", receivedOn: dateOnly(-26) } }));
+  await make("Nykaa", { step: "lost", scope: "1 reel", feeInr: 35_000, closedAt: day(-20), lostReason: "Went with a bigger creator" });
+  await make("Lenskart", { step: "lost", scope: "2 reels", closedAt: day(-33), lostReason: "Budget freeze" });
+  await make("Decathlon", { step: "lost", scope: "1 reel", closedAt: day(-12), lostReason: "No reply after the second follow-up" });
+  return 12;
+}
+
 async function main() {
   const demo = await seedDemoUser();
   const profile = await seedDemoProfile(demo.id);
   console.log(`✓ demo user ready: ${demo.email}`);
+  const deals = await seedDemoDeals(demo.id);
+  console.log(deals ? `✓ ${deals} sample brand deals` : "✓ brand deals already there");
   console.log(`✓ @${DEMO_ACCOUNT.handle}: ${profile.posts} posts, ${profile.competitors} tracked competitors`);
 }
 
