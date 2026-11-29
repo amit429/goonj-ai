@@ -29,20 +29,24 @@ model User {
   onboardedAt   DateTime? @map("onboarded_at") @db.Timestamptz(6)
   isDemo        Boolean   @default(false) @map("is_demo")
 
-  sessions Session[]
-  accounts Account[]
-  profile  CreatorProfile?
-  tracking Competitor[]
-  threads  Thread[]
-  pending  PendingAction[]
-  trackers Tracker[]
-  ideas    Idea[]
-  plans    Plan[]
-  todos    Todo[]
-  scripts  Script[]
-  hooks    SavedHook[]
-  reports  LinkReport[]
-  briefs   ResearchBrief[]
+  sessions      Session[]
+  accounts      Account[]
+  profile       CreatorProfile?
+  tracking      Competitor[]
+  threads       Thread[]
+  pending       PendingAction[]
+  trackers      Tracker[]
+  ideas         Idea[]
+  plans         Plan[]
+  todos         Todo[]
+  scripts       Script[]
+  hooks         SavedHook[]
+  reports       LinkReport[]
+  briefs        ResearchBrief[]
+  deals         Deal[]
+  dealContacts  DealContact[]
+  dealProposals DealProposal[]
+  rateCard      RateCard?
 
   @@map("users")
 }
@@ -603,4 +607,180 @@ model ResearchBrief {
   @@index([userId, createdAt(sort: Desc)])
   @@index([schedule, nextRunAt])
   @@map("research_briefs")
+}
+
+// ─── Brand deals ────────────────────────────────────────────────────────────
+
+/// Where a deal is. The board groups these: Lead | Talks | Confirmed + Draft | Live | Paid.
+enum DealStep {
+  lead
+  talks
+  confirmed
+  draft
+  live
+  paid
+  lost
+}
+
+model Deal {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  brand        String
+  /// Lower-case letters and digits only, for matching "boat" to "boAt"
+  brandKey     String    @map("brand_key")
+  title        String    @default("")
+  step         DealStep  @default(lead)
+  feeInr       Int?      @map("fee_inr")
+  /// Top of a range, e.g. offered 40K-45K
+  feeMaxInr    Int?      @map("fee_max_inr")
+  /// What was agreed, in words: "1 reel + 2 stories"
+  scope        String    @default("")
+  /// inbound | outbound | referral | ""
+  source       String    @default("")
+  /// cold | warm | hot | ""
+  warmth       String    @default("")
+  contactId    String?   @map("contact_id") @db.Uuid
+  usageRights  String    @default("") @map("usage_rights")
+  exclusivity  String    @default("")
+  paymentTerms String    @default("") @map("payment_terms")
+  /// The next thing to do, and when ("reply", Wed)
+  nextAction   String    @default("") @map("next_action")
+  nextActionOn DateTime? @map("next_action_on") @db.Date
+  notes        String    @default("")
+  /// The idea made from this deal, when a script was written for it
+  ideaId       String?   @map("idea_id") @db.Uuid
+  confirmedAt  DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  closedAt     DateTime? @map("closed_at") @db.Timestamptz(6)
+  lostReason   String    @default("") @map("lost_reason")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contact    DealContact?    @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  milestones DealMilestone[]
+  payments   DealPayment[]
+  events     DealEvent[]
+
+  @@index([userId, step])
+  @@index([userId, brandKey])
+  @@map("deals")
+}
+
+/// A thing to do for a deal, with a date: script approved, reel draft, go live.
+model DealMilestone {
+  id        String    @id @default(uuid()) @db.Uuid
+  dealId    String    @map("deal_id") @db.Uuid
+  title     String
+  dueOn     DateTime? @map("due_on") @db.Date
+  done      Boolean   @default(false)
+  doneOn    DateTime? @map("done_on") @db.Date
+  position  Int       @default(0)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  deal Deal @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@index([dealId])
+  @@map("deal_milestones")
+}
+
+/// Money for a deal: an advance, a balance, or the whole fee.
+model DealPayment {
+  id         String    @id @default(uuid()) @db.Uuid
+  dealId     String    @map("deal_id") @db.Uuid
+  /// advance | balance | full
+  kind       String    @default("full")
+  amountInr  Int       @map("amount_inr")
+  /// expected | invoiced | received
+  status     String    @default("expected")
+  invoiceNo  String?   @map("invoice_no")
+  invoicedOn DateTime? @map("invoiced_on") @db.Date
+  dueOn      DateTime? @map("due_on") @db.Date
+  receivedOn DateTime? @map("received_on") @db.Date
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  deal Deal @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@index([dealId, status])
+  @@map("deal_payments")
+}
+
+model DealContact {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  name          String
+  brand         String
+  brandKey      String    @map("brand_key")
+  role          String    @default("")
+  email         String    @default("")
+  phone         String    @default("")
+  handle        String    @default("")
+  notes         String    @default("")
+  lastContactOn DateTime? @map("last_contact_on") @db.Date
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deals Deal[]
+
+  @@unique([userId, brandKey, name])
+  @@map("deal_contacts")
+}
+
+/// A deal's activity log: what happened, when, and what was said.
+model DealEvent {
+  id      String   @id @default(uuid()) @db.Uuid
+  dealId  String   @map("deal_id") @db.Uuid
+  userId  String   @map("user_id") @db.Uuid
+  at      DateTime @default(now()) @db.Timestamptz(6)
+  /// created | stage | payment | milestone | detail | note | contact
+  kind    String
+  text    String
+  /// The words that caused it, when it came from voice
+  said    String?
+  /// The proposal that made this change, so it can be undone together
+  batchId String?  @map("batch_id") @db.Uuid
+
+  deal Deal @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@index([dealId, at(sort: Desc)])
+  @@index([batchId])
+  @@map("deal_events")
+}
+
+/// What Goonj understood from something said about deals, kept until the creator confirms it.
+model DealProposal {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  said        String
+  /// Set when it was said inside one deal
+  scopeDealId String?   @map("scope_deal_id") @db.Uuid
+  /// The resolved changes
+  ops         Json
+  /// The same changes in plain words, for the review card
+  lines       Json
+  /// pending | applied | discarded
+  status      String    @default("pending")
+  /// How things were before it was applied, so it can be undone
+  snapshot    Json?
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  appliedAt   DateTime? @map("applied_at") @db.Timestamptz(6)
+  undoneAt    DateTime? @map("undone_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("deal_proposals")
+}
+
+/// What the creator charges: per deliverable, plus add-ons for usage rights and exclusivity.
+model RateCard {
+  userId    String   @id @map("user_id") @db.Uuid
+  /// [{ id, label, feeInr, note }]
+  items     Json     @default("[]")
+  /// { usagePct, exclusivityPct, validUntil, notes }
+  terms     Json     @default("{}")
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("rate_cards")
 }
