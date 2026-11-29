@@ -137,7 +137,7 @@ export function IdeasView({ data, tab }: { data: BoardData; tab: IdeasTab }) {
 
   return (
     <div className="mx-auto max-w-[2200px] pb-56">
-      <header className="sticky top-0 z-20 -mx-2 space-y-3 bg-canvas/95 px-2 pb-3 pt-1 backdrop-blur">
+      <header className="sticky top-0 z-20 -mx-2 space-y-3 bg-canvas/95 px-2 pb-4 pt-1 backdrop-blur">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-ink">Ideas &amp; scripts</h1>

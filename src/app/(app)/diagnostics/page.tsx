@@ -55,12 +55,12 @@ export default async function DiagnosticsPage({ searchParams }: PageProps<"/diag
 
   return (
     <div className="mx-auto max-w-[1400px] pb-24">
-      <header className="pb-3 pt-1">
+      <header className="pb-5 pt-1">
         <h1 className="text-2xl font-bold tracking-tight text-ink">Diagnostics</h1>
         <p className="text-sm text-muted-foreground">Every call Goonj makes to HikerAPI and Gemini for you: what was asked, what came back, how long it took. Prompts and Instagram content are never stored. Kept 14 days.</p>
       </header>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
         {[
           ["Calls", String(total), `in the last ${range}`],
           ["Failures", String(failures), failures ? "see the red rows" : "none"],

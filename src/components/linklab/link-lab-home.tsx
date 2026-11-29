@@ -68,7 +68,7 @@ export function LinkLabHome({ reports, examples, initialUrl, liveKey }: { report
 
   return (
     <div className="mx-auto max-w-[1400px] pb-56">
-      <header className="pb-3 pt-1">
+      <header className="pb-5 pt-1">
         <h1 className="text-2xl font-bold tracking-tight text-ink">Link Lab</h1>
         <p className="text-sm text-muted-foreground">Drop any profile, reel or post. Say what you want to know. Get a report on exactly those points.</p>
       </header>

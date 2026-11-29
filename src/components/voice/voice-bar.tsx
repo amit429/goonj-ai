@@ -1,6 +1,5 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Keyboard, Loader2, Mic, Square, X } from "lucide-react";
 import { toast } from "sonner";
@@ -11,7 +10,6 @@ import { useVoiceInput, type SpeechEngine } from "@/hooks/use-voice-input";
 import { languageLabel, type Transcript } from "@/lib/voice/transcript";
 import { cn } from "@/lib/utils";
 
-const SUGGESTIONS = ["Why did my last reel flop?", "Kab post karun?", "Kaunsa format chal raha hai?"];
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 function isTyping(el: EventTarget | null) {
@@ -24,7 +22,6 @@ export function VoiceBar({ engine, dictionary }: { engine: SpeechEngine; diction
   const ask = useAsk();
   const page = useVoiceTarget();
   const busy = page ? page.busy : ask.busy;
-  const onAsk = usePathname().startsWith("/ask"); // Ask has its own suggestions
   const [draft, setDraft] = useState<Transcript | null>(null);
   const [editing, setEditing] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -114,14 +111,6 @@ export function VoiceBar({ engine, dictionary }: { engine: SpeechEngine; diction
               <button onClick={() => setEditing((v) => !v)} className="rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-accent">{editing ? "Done" : "Edit"}</button>
               <button onClick={() => submit(text, "voice")} disabled={busy || !text.trim()} className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Send</button>
             </div>
-          </div>
-        )}
-
-        {(page || !onAsk) && !draft && !recording && !working && !typing && (
-          <div className="hidden flex-wrap justify-center gap-2 lg:flex">
-            {(page ? page.suggestions : SUGGESTIONS).map((s) => (
-              <button key={s} onClick={() => (page ? void page.onSubmit(s) : ask.send(s))} disabled={busy} className="rounded-full border border-border bg-white px-3.5 py-1.5 text-sm text-ink shadow-sm hover:bg-accent disabled:opacity-50">{s}</button>
-            ))}
           </div>
         )}
 

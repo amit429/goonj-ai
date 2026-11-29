@@ -203,8 +203,8 @@ export function AskView({
   // Fixed header: the page name and its actions stay put while the page scrolls.
   const header = (
     <header className="sticky top-0 z-30 -mx-2 bg-background/95 px-2 pb-3 pt-2 backdrop-blur">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-6">
+        <div className="min-w-0 flex-1">
           {activeId ? (
             <>
               <Link href={backHref} className="inline-flex items-center gap-1 text-sm font-semibold text-violet hover:underline">
@@ -214,8 +214,8 @@ export function AskView({
             </>
           ) : (
             <>
-              <h1 className="text-3xl font-bold tracking-tight text-ink">Ask</h1>
-              <p className="text-muted-foreground">{TAB_CONTENT[tab].subtitle}</p>
+              <h1 className="text-2xl font-bold tracking-tight text-ink">Ask</h1>
+              <p className="text-sm text-muted-foreground">{TAB_CONTENT[tab].subtitle}</p>
             </>
           )}
         </div>
@@ -229,7 +229,7 @@ export function AskView({
             {ideasButton}
           </div>
         ) : !activeId ? (
-          <nav role="tablist" aria-label="Thread type" className="inline-flex gap-1 rounded-2xl bg-white p-1 ring-1 ring-border">
+          <nav role="tablist" aria-label="Thread type" className="inline-flex shrink-0 gap-1 self-start md:self-auto rounded-2xl bg-white p-1 ring-1 ring-border">
             {TABS.map((t) => (
               <Link
                 key={t.id}

@@ -88,12 +88,12 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
 
       {/* ── Desktop ───────────────────────────────────────────── */}
       <div className="hidden space-y-4 lg:block">
-        <header className="flex items-end justify-between gap-4">
+        <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
           <div>
             <p className="text-sm text-muted-foreground">
               {longDayLabel(now)} · {greetingFor(now)}, {firstName}
             </p>
-            <h1 className="mt-1 text-[40px] font-bold leading-tight tracking-tight text-ink">
+            <h1 className="mt-1 text-[32px] font-bold xl:text-[40px] leading-tight tracking-tight text-ink">
               Here&rsquo;s what moved {headline}.
             </h1>
           </div>
@@ -112,13 +112,14 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
 
         <KeyStatusBanner capabilities={capabilities} />
 
-        <section className="grid grid-cols-4 gap-4" aria-label="This period">
+        <section className="grid grid-cols-2 gap-4 xl:grid-cols-4" aria-label="This period">
           <KpiCard
             label="Followers"
             value={data.account.followers.toLocaleString("en-IN")}
             change={kpis.followers.change}
             unit="%"
             spark={kpis.followers.spark}
+            days={range}
             sparkRelative
             footnote={
               kpis.followers.delta != null
@@ -132,6 +133,7 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
             change={kpis.reelViews.change}
             unit="%"
             spark={kpis.reelViews.spark}
+            days={range}
             footnote={`Usual: ${formatCompact(kpis.reelViews.usual)}`}
           />
           <KpiCard
@@ -140,6 +142,8 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
             change={kpis.engagement.change}
             unit="pt"
             spark={kpis.engagement.spark}
+            days={range}
+            sparkKind="pct"
             footnote="Likes + comments ÷ views"
           />
           <KpiCard
@@ -148,26 +152,27 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
             change={kpis.saves.change}
             unit="%"
             spark={kpis.saves.spark}
+            days={range}
             footnote={kpis.saves.posts ? `Public saves on ${kpis.saves.posts} posts` : "Not shown for these posts"}
           />
         </section>
 
         <section className="grid grid-cols-12 gap-4">
-          <div className="col-span-5 grid">
+          <div className="col-span-12 grid 2xl:col-span-5">
             <ViewsCard key={range} series={data.views} initialRange={range} />
           </div>
-          <div className="col-span-4 grid">
+          <div className="col-span-7 grid 2xl:col-span-4">
             <BestTimeCard heatmap={data.heatmap} bestWindow={data.bestWindow} days={data.patternDays} />
           </div>
-          <div className="col-span-3 grid">
+          <div className="col-span-5 grid 2xl:col-span-3">
             <TrackersCard />
           </div>
         </section>
 
-        <section className="grid grid-cols-3 gap-4">
+        <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <IdeasPipelineCard counts={pipeline} next={nextUp} />
           <UpNextCard items={upNext} />
-          <BrandDealsCard summary={dealsSummary} />
+          <div className="md:col-span-2 xl:col-span-1 [&>*]:h-full"><BrandDealsCard summary={dealsSummary} /></div>
         </section>
 
         <p className="text-right text-xs text-muted-foreground">

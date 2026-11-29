@@ -28,12 +28,12 @@ export function ResearchShell({ briefs, tab, activeId, children }: { briefs: Bri
   const q = (t: ResearchTab) => (t === "briefs" ? "" : `?tab=${t}`);
   return (
     <div className="mx-auto max-w-[1700px] pb-56">
-      <header className="flex flex-wrap items-start justify-between gap-3 pb-3 pt-1">
+      <header className="flex flex-col gap-3 pb-5 pt-1 md:flex-row md:items-center md:justify-between md:gap-6">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-ink">Web research</h1>
           <p className="text-sm text-muted-foreground">Market questions answered from the web, and Instagram facts from real data. Every point with its source.</p>
         </div>
-        <nav role="tablist" aria-label="Research sections" className="inline-flex gap-1 rounded-2xl bg-white p-1 ring-1 ring-border">
+        <nav role="tablist" aria-label="Research sections" className="inline-flex shrink-0 gap-1 self-start md:self-auto rounded-2xl bg-white p-1 ring-1 ring-border">
           {TABS.map((t) => (
             <Link key={t.id} href={`${activeId ? `/research/${activeId}` : "/research"}${q(t.id)}`} replace scroll={false} role="tab" aria-selected={tab === t.id} className={cn("rounded-xl px-4 py-2 text-sm font-semibold transition-all", tab === t.id ? "bg-ink text-white shadow-sm" : "text-muted-foreground hover:bg-accent hover:text-ink")}>
               {t.label}{tab === t.id && <span className="sr-only"> (selected)</span>}
