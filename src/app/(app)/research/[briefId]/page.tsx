@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { BriefView } from "@/components/research/brief-view";
 import { ResearchShell, type ResearchTab } from "@/components/research/research-shell";
 import { getBrief, listBriefs } from "@/server/research/store";
+import { env } from "@/server/env";
 import { requireUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Research brief" };
@@ -22,7 +23,7 @@ export default async function BriefPage({ params, searchParams }: PageProps<"/re
   const tab = TABS.find((t) => t === sp.tab) ?? "briefs";
   return (
     <ResearchShell briefs={await listBriefs(user.id)} tab={tab} activeId={brief.id}>
-      <BriefView key={brief.id} initial={brief} />
+      <BriefView key={brief.id} initial={brief} diagnostics={env.DIAGNOSTICS_ENABLED} />
     </ResearchShell>
   );
 }

@@ -57,7 +57,7 @@ function Progress({ brief }: { brief: BriefData }) {
   );
 }
 
-export function BriefView({ initial }: { initial: BriefData }) {
+export function BriefView({ initial, diagnostics = false }: { initial: BriefData; diagnostics?: boolean }) {
   const router = useRouter();
   const [brief, setBrief] = useState(initial);
   const [note, setNote] = useState<{ text: string; bad?: boolean; links?: { href: string; label: string }[] } | null>(null);
@@ -241,7 +241,7 @@ export function BriefView({ initial }: { initial: BriefData }) {
                   {(["web", "niche"] as const).filter((s) => brief.stages[s]?.state === "failed").map((s) => (
                     <li key={s} className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="min-w-0 flex-1"><span className="font-medium text-ink">{s === "web" ? "Web search" : "Instagram"}:</span> <span className="text-[#7c4a14]">{brief.stages[s]?.note}</span>{brief.stages[s]?.detail && <span className="block text-xs text-muted-foreground">{brief.stages[s]?.detail}</span>}</span>
                       <button onClick={() => void retry(s)} disabled={busy === `retry-${s}`} className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">{busy === `retry-${s}` ? "Trying…" : "Try again"}</button>
-                      <Link href={`/diagnostics?report=${brief.id}`} className="text-xs font-semibold text-violet hover:underline">See the call</Link></li>
+                      {diagnostics && <Link href={`/diagnostics?report=${brief.id}`} className="text-xs font-semibold text-violet hover:underline">See the call</Link>}</li>
                   ))}
                 </ul>
               </section>

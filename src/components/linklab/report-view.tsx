@@ -81,7 +81,7 @@ function Progress({ report }: { report: ReportData }) {
   );
 }
 
-export function ReportView({ initial, tab, me }: { initial: ReportData; tab: ReportTab; me: Me | null }) {
+export function ReportView({ initial, tab, me, diagnostics = false }: { initial: ReportData; tab: ReportTab; me: Me | null; diagnostics?: boolean }) {
   const router = useRouter();
   const [report, setReport] = useState(initial);
   const [url, setUrl] = useState(initial.url);
@@ -245,7 +245,7 @@ export function ReportView({ initial, tab, me }: { initial: ReportData; tab: Rep
               <li key={s} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="min-w-0 flex-1"><span className="font-medium text-ink">{{ owner: "Their recent reels", comments: "Comments", video: "The video" }[s]}:</span> <span className="text-[#7c4a14]">{report.stages[s]?.note}</span>{report.stages[s]?.detail && <span className="block text-xs text-muted-foreground">{report.stages[s]?.detail}</span>}</span>
                 <button onClick={() => void retry(s)} disabled={busy === `retry-${s}`} className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">{busy === `retry-${s}` ? "Trying…" : "Try again"}</button>
-                <Link href={`/diagnostics?report=${report.id}`} className="text-xs font-semibold text-violet hover:underline">See the call</Link>
+                {diagnostics && <Link href={`/diagnostics?report=${report.id}`} className="text-xs font-semibold text-violet hover:underline">See the call</Link>}
               </li>
             ))}
           </ul>

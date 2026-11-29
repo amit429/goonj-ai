@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/server/session";
 
 /** How many HikerAPI requests are left. This endpoint is free: it isn't billed. */
 export async function checkHikerBalance(): Promise<{ ok: true; requests: number; rate: number | null } | { ok: false; error: string }> {
+  if (!env.DIAGNOSTICS_ENABLED) return { ok: false, error: "Diagnostics is off on this server." };
   const user = await getCurrentUser();
   if (!user) return { ok: false, error: "Sign in again." };
   if (!env.HIKERAPI_KEY) return { ok: false, error: "HIKERAPI_KEY is not set on this server." };

@@ -60,7 +60,7 @@ const MODE_COPY: Record<Mode, { title: string; body: string; dot: string }> = {
   sample: { title: "Sample data mode", body: "No keys set — using sample accounts and browser speech.", dot: "bg-orange" },
 };
 
-export function Sidebar({ user, mode }: { user: ShellUser; mode: Mode }) {
+export function Sidebar({ user, mode, diagnostics = false }: { user: ShellUser; mode: Mode; diagnostics?: boolean }) {
   const pathname = usePathname();
   const modeCopy = MODE_COPY[mode];
 
@@ -76,7 +76,7 @@ export function Sidebar({ user, mode }: { user: ShellUser; mode: Mode }) {
       <UserMenu user={user} />
 
       <nav aria-label="Workspace" className="mt-4 flex-1 space-y-5 overflow-y-auto pr-1 [@media(max-height:960px)]:space-y-3.5">
-        {NAV_SECTIONS.map((section) => (
+        {NAV_SECTIONS.map((section) => ({ ...section, items: section.items.filter((i) => diagnostics || i.href !== "/diagnostics") })).map((section) => (
           <div key={section.title}>
             <p className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
               {section.title}

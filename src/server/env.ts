@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { diagnosticsEnabled } from "@/lib/diagnostics-flag";
 
 /**
  * Server environment, parsed once at start-up.
@@ -74,6 +75,8 @@ const schema = z.object({
     (value) => (typeof value === "string" && value.trim() !== "" ? value : undefined),
     z.enum(["auto", "sample", "live"]).default("auto"),
   ),
+  // Developer-only call log page. Default: on locally, off in production and on Vercel.
+  DIAGNOSTICS_ENABLED: optional,
   // Set by Vercel on every deployment.
   VERCEL_ENV: optional,
   VERCEL_URL: optional,
@@ -96,6 +99,7 @@ function loadEnv() {
 
   return {
     ...data,
+    DIAGNOSTICS_ENABLED: diagnosticsEnabled(data.DIAGNOSTICS_ENABLED, data.NODE_ENV, data.VERCEL_ENV),
     BETTER_AUTH_SECRET: data.BETTER_AUTH_SECRET ?? DEV_AUTH_SECRET,
     BETTER_AUTH_URL: data.BETTER_AUTH_URL ?? defaultAppUrl(data),
     /** Every origin this deployment can be reached on (for auth's origin check). */

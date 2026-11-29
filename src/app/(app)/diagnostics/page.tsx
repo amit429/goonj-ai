@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { BalanceTile } from "@/components/diagnostics/balance-tile";
 import { db } from "@/server/db";
+import { env } from "@/server/env";
 import { requireUser } from "@/server/session";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +33,7 @@ function Chip({ cur, label, change, on }: { cur: Filters; label: string; change:
 const sinceFor = (range: Range) => new Date(Date.now() - RANGES[range]);
 
 export default async function DiagnosticsPage({ searchParams }: PageProps<"/diagnostics">) {
+  if (!env.DIAGNOSTICS_ENABLED) notFound(); // a developer tool: not on the live site
   const user = await requireUser();
   const sp = await searchParams;
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
