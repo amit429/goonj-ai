@@ -7,7 +7,6 @@ import { usePathname } from "next/navigation";
 import { Logo } from "@/components/brand/logo";
 import { NAV_SECTIONS, type NavItem } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
-import type { Mode } from "@/lib/capabilities";
 import { UserMenu, type ShellUser } from "./user-menu";
 
 function isActive(pathname: string, href: string) {
@@ -55,18 +54,11 @@ function NavRow({ item, active, onNavigate }: { item: NavItem; active: boolean; 
   );
 }
 
-const MODE_COPY: Record<Mode, { title: string; body: string; dot: string }> = {
-  live: { title: "Live mode", body: "Gemini and live Instagram data are on.", dot: "bg-success" },
-  partial: { title: "Partly live", body: "Some services run on sample data.", dot: "bg-orange" },
-  sample: { title: "Sample data mode", body: "No keys set — using sample accounts and browser speech.", dot: "bg-orange" },
-};
-
-export function Sidebar({ user, mode, diagnostics = false }: { user: ShellUser; mode: Mode; diagnostics?: boolean }) {
+export function Sidebar({ user, diagnostics = false }: { user: ShellUser; diagnostics?: boolean }) {
   const pathname = usePathname();
   // The clicked page lights up at once; it stops counting when the address changes.
   const [clicked, setClicked] = useState<{ href: string; from: string } | null>(null);
   const current = clicked && clicked.from === pathname ? clicked.href : pathname;
-  const modeCopy = MODE_COPY[mode];
 
   return (
     <aside className="surface sticky top-3 flex h-[calc(100dvh-1.5rem)] w-[260px] shrink-0 flex-col p-3">
@@ -77,9 +69,7 @@ export function Sidebar({ user, mode, diagnostics = false }: { user: ShellUser; 
         <kbd className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">⌘K</kbd>
       </div>
 
-      <UserMenu user={user} />
-
-      <nav aria-label="Workspace" className="mt-4 flex-1 space-y-5 overflow-y-auto pr-1 [@media(max-height:960px)]:space-y-3.5">
+      <nav aria-label="Workspace" className="flex-1 space-y-5 overflow-y-auto pr-1 [@media(max-height:960px)]:space-y-3.5">
         {NAV_SECTIONS.map((section) => ({ ...section, items: section.items.filter((i) => diagnostics || i.href !== "/diagnostics") })).map((section) => (
           <div key={section.title}>
             <p className="px-3 pb-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
@@ -96,12 +86,9 @@ export function Sidebar({ user, mode, diagnostics = false }: { user: ShellUser; 
         ))}
       </nav>
 
-      <div className="mt-3 rounded-xl bg-muted p-3">
-        <p className="flex items-center gap-2 text-sm font-semibold text-ink">
-          <span className={cn("size-2 rounded-full", modeCopy.dot)} aria-hidden />
-          {modeCopy.title}
-        </p>
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{modeCopy.body}</p>
+      {/* Your account lives at the bottom, and its menu opens upward. */}
+      <div className="mt-3 border-t border-border pt-3">
+        <UserMenu user={user} />
       </div>
     </aside>
   );

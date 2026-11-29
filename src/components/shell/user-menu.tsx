@@ -60,7 +60,7 @@ export function UserMenu({ user, compact = false }: { user: ShellUser; compact?:
           </>
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-60">
+      <DropdownMenuContent align="start" side={compact ? "bottom" : "top"} className="w-60">
         <DropdownMenuLabel className="font-normal">
           <span className="block text-sm font-semibold">{user.name}</span>
           <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
