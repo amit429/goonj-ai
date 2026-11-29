@@ -3,17 +3,17 @@ import Link from "next/link";
 import { Download, Mic } from "lucide-react";
 import { BestTimeCard } from "@/components/home/best-time-card";
 import { KpiCard } from "@/components/home/kpi-card";
-import { ForYouFeed, WeekCard } from "@/components/home/mobile-home";
+import { ForYouFeed, WeekCard, type FeedLink } from "@/components/home/mobile-home";
+import { PhoneHeader, QuickChips } from "@/components/home/phone-header";
 import { Rise } from "@/components/motion/rise";
 import { BrandDealsCard, IdeasPipelineCard, TrackersCard, UpNextCard } from "@/components/home/module-cards";
-import { daysUntil } from "@/lib/deals/money";
+import { daysUntil, fmtDay, formatInrShort } from "@/lib/deals/money";
 import { dealStats } from "@/lib/deals/stats";
-import { isOpen } from "@/lib/deals/types";
+import { isOpen, STEP_LABELS } from "@/lib/deals/types";
 import { loadDeals } from "@/server/deals/queries";
 import { RangeSelect } from "@/components/home/range-select";
 import { ViewsCard } from "@/components/home/views-card";
 import { KeyStatusBanner } from "@/components/shell/key-status-banner";
-import { UserMenu } from "@/components/shell/user-menu";
 import { Button } from "@/components/ui/button";
 import { firstNameOf, formatCompact, greetingFor, longDayLabel } from "@/lib/format";
 import { capabilities } from "@/server/capabilities";
@@ -22,8 +22,6 @@ import { db } from "@/server/db";
 import { requireUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Home" };
-
-const QUICK_ACTIONS = ["Brain dump", "Top hooks", "Plan week", "Log a deal"];
 
 export default async function HomePage({ searchParams }: PageProps<"/home">) {
   const user = await requireUser();
@@ -55,6 +53,12 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
     ...(d.nextActionOn ? [{ on: d.nextActionOn, text: `${d.brand}: ${d.nextAction || "next step"}`, href: `/deals?deal=${d.id}` }] : []),
     ...d.payments.filter((p) => p.status !== "received" && p.dueOn).map((p) => ({ on: p.dueOn!, text: `${d.brand}: payment due`, href: `/deals?tab=payments&deal=${d.id}` })),
   ]).filter((i) => daysUntil(i.on) >= -1 && daysUntil(i.on) <= 14).sort((a, b) => a.on.localeCompare(b.on)).slice(0, 4);
+  // The phone's "For you": what is working, then the deal and the date that need you.
+  const dealFeed: FeedLink[] = deals.filter((d) => isOpen(d.step)).flatMap((d) => {
+    const m = d.milestones.filter((x) => !x.done && x.dueOn).sort((x, y) => x.dueOn!.localeCompare(y.dueOn!))[0];
+    return m ? [{ kind: "deal" as const, title: `${d.brand}: ${m.title} due ${fmtDay(m.dueOn!)}`, meta: `${STEP_LABELS[d.step]}${d.feeInr ? ` · ${formatInrShort(d.feeInr)}` : ""}`, href: `/deals?deal=${d.id}`, due: m.dueOn! }] : [];
+  }).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 2).map((x) => ({ kind: x.kind, title: x.title, meta: x.meta, href: x.href }));
+  const phoneFeed: FeedLink[] = [...data.feed.slice(0, 2), ...dealFeed, ...data.feed.slice(2)];
   const nextUp = await db.idea.findFirst({ where: { userId: user.id, status: "ready" }, orderBy: { createdAt: "desc" }, select: { id: true, title: true } });
   const engagement = kpis.engagement.value;
   const period = range === 7 ? "last week" : `previous ${range} days`;
@@ -64,27 +68,11 @@ export default async function HomePage({ searchParams }: PageProps<"/home">) {
     <div className="mx-auto max-w-[2200px] space-y-4 py-1">
       {/* ── Phone ─────────────────────────────────────────────── */}
       <div className="space-y-5 lg:hidden">
-        <div className="flex items-center gap-3">
-          <UserMenu user={{ name: user.name, email: user.email, isDemo: user.isDemo }} compact />
-          <div>
-            <p className="text-sm text-muted-foreground">{greetingFor(now)}</p>
-            <p className="text-xl font-bold text-ink">{firstName}</p>
-          </div>
-        </div>
-        <KeyStatusBanner capabilities={capabilities} />
-        <WeekCard kpis={kpis} week={data.views[range]} days={range} />
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" aria-label="Quick actions">
-          {QUICK_ACTIONS.map((label) => (
-            <span
-              key={label}
-              title="Coming with voice"
-              className="shrink-0 rounded-full border border-border bg-white px-4 py-2 text-[15px] text-ink/50"
-            >
-              {label}
-            </span>
-          ))}
-        </div>
-        <ForYouFeed items={data.feed} />
+        <PhoneHeader greeting={greetingFor(now)} name={firstName} unread={phoneFeed.length > 0} />
+        <KeyStatusBanner capabilities={capabilities} compact />
+        <WeekCard kpis={data.weekKpis} week={data.views[7]} days={7} />
+        <QuickChips />
+        <ForYouFeed items={phoneFeed} />
       </div>
 
       {/* ── Desktop ───────────────────────────────────────────── */}

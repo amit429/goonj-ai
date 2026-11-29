@@ -85,6 +85,8 @@ export async function getHomeData(userId: string, range: Range) {
     },
     range,
     kpis: kpis(ownPosts, snapshots, account.followers, range, now),
+    // The phone card always shows the last 7 days.
+    weekKpis: kpis(ownPosts, snapshots, account.followers, 7, now),
     views: {
       7: viewsByDay(ownPosts, 7, now),
       30: viewsByDay(ownPosts, 30, now),

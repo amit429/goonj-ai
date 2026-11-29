@@ -51,10 +51,17 @@ test.describe("home dashboard", () => {
   test("phone shows the week card and the For you feed", async ({ page, isMobile }) => {
     test.skip(!isMobile, "phone layout");
     await openDemo(page);
-    await expect(page.getByText("Last 30 days", { exact: true }).filter({ visible: true })).toBeVisible();
+    // The design's phone home: greeting, the dark "Last 7 days" card, four shortcuts, the For you feed.
+    await expect(page.getByText("Last 7 days", { exact: true }).filter({ visible: true })).toBeVisible();
     await expect(page.getByText(/followers/).first()).toBeVisible();
+    for (const chip of ["Brain dump", "Top hooks", "Plan week", "Log a deal"]) await expect(page.getByRole("button", { name: chip }).or(page.getByRole("link", { name: chip }))).toBeVisible();
     await expect(page.getByRole("heading", { name: "For you" })).toBeVisible();
-    await expect(page.getByText("Needs a look")).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+    await expect(page.getByText("Breakout")).toBeVisible();
+    const nav = page.getByRole("navigation", { name: "Main" });
+    await expect(nav).toBeVisible();
+    for (const tab of ["Home", "Insights", "Calendar", "Deals"]) await expect(nav.getByText(tab, { exact: true })).toBeVisible();
+    await expect(nav.getByRole("button", { name: "Talk to Goonj" })).toBeVisible();
+    // The desktop black bar is not on a phone.
+    await expect(page.getByText("Ask this page anything").filter({ visible: true })).toHaveCount(0);
   });
 });

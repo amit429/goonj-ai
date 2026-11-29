@@ -195,7 +195,7 @@ export function postingHeatmap(posts: HomePost[]): HeatCell[][] {
 // ─── "For you" (phone feed) ─────────────────────────────────────────────────
 
 export type FeedItem = {
-  kind: "breakout" | "flop" | "competitor" | "best-time";
+  kind: "breakout" | "flop" | "competitor" | "best-time" | "deal" | "next";
   title: string;
   meta: string;
   permalink?: string;
