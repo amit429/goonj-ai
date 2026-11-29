@@ -225,3 +225,29 @@ describe("a rate card said out loud", () => {
     expect(s).toEqual([{ label: "1 reel", feeInr: 50_000, from: 2 }, { label: "1 story", feeInr: 8_000, from: 1 }]);
   });
 });
+
+describe("the phone's deal cards", () => {
+  const base = { id: "d", brand: "boAt", title: "", step: "draft", feeInr: 40_000, feeMaxInr: null, scope: "2 reels", source: "", warmth: "", contact: null, usageRights: "", exclusivity: "", paymentTerms: "", nextAction: "", nextActionOn: null, confirmedAt: null, closedAt: null, lostReason: "", createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z", milestones: [], payments: [], events: [] } as unknown as import("@/lib/deals/types").DealView;
+  const NOW = new Date("2026-12-01T10:00:00+05:30");
+  it("measures progress from the stage and what is ticked off", async () => {
+    const { dealProgress } = await import("@/lib/deals/display");
+    expect(dealProgress({ ...base, step: "lead" })).toBeLessThan(0.1);
+    expect(dealProgress({ ...base, step: "paid" })).toBe(1);
+    const ms = [{ id: "1", title: "Draft 1", dueOn: "2026-12-08", done: true, doneOn: null }, { id: "2", title: "Go live", dueOn: "2026-12-18", done: false, doneOn: null }];
+    const half = dealProgress({ ...base, milestones: ms });
+    expect(half).toBeGreaterThan(dealProgress({ ...base, milestones: [] }));
+    expect(half).toBeLessThan(1);
+  });
+  it("says what is next and when it is due", async () => {
+    const { nextLine, dueLabel } = await import("@/lib/deals/display");
+    const ms = [{ id: "1", title: "Draft 1", dueOn: "2026-12-08", done: false, doneOn: null }, { id: "2", title: "Go live", dueOn: "2026-12-18", done: false, doneOn: null }];
+    expect(nextLine({ ...base, milestones: ms })).toBe("Next: draft 1 · 8 Dec");
+    expect(dueLabel({ ...base, milestones: ms }, NOW)).toEqual({ text: "Due 8 Dec", tone: "muted" });
+    expect(dueLabel({ ...base, milestones: [{ ...ms[0], dueOn: "2026-12-03" }] }, NOW).tone).toBe("warn");
+    expect(dueLabel({ ...base, step: "paid" }).text).toBe("Paid");
+    const live = { ...base, step: "live", payments: [{ id: "p", kind: "full", amountInr: 35_000, status: "invoiced", invoiceNo: "1", invoicedOn: "2026-11-24", dueOn: null, receivedOn: null }] } as unknown as import("@/lib/deals/types").DealView;
+    expect(dueLabel(live, NOW)).toEqual({ text: "Unpaid", tone: "warn" });
+    expect(nextLine(live)).toBe("Invoice sent 24 Nov");
+    expect(nextLine({ ...base, step: "lead" })).toBe("New lead");
+  });
+});

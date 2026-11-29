@@ -3,19 +3,22 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { Download, Loader2, Mic, Plus, X } from "lucide-react";
+import { Download, Loader2, Mic, Plus, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { applyDealProposal, createDeal, discardDealProposal, proposeDeals, undoDealProposal } from "@/actions/deals";
 import { Empty } from "@/components/deals/bits";
 import { Rise, SlideIn } from "@/components/motion/rise";
 import { DealPanel } from "@/components/deals/deal-panel";
 import { DealsArt } from "@/components/deals/deals-art";
+import { DealList, PhoneTiles } from "@/components/deals/deal-list";
 import { Pipeline } from "@/components/deals/pipeline";
 import { type Applied, AppliedCard, type Proposal, ProposalCard } from "@/components/deals/proposal-card";
 import { ContactsTab } from "@/components/deals/tabs/contacts";
 import { PaymentsTab } from "@/components/deals/tabs/payments";
 import { RateCardTab } from "@/components/deals/tabs/rate-card";
 import { TableTab } from "@/components/deals/tabs/table";
+import { Sheet } from "@/components/ui/sheet";
+import { useIsPhone } from "@/hooks/use-is-phone";
 import { startVoice, useRegisterVoiceTarget } from "@/components/voice/voice-target";
 import { formatInrShort, parseMoneyRange } from "@/lib/deals/money";
 import type { Stats } from "@/lib/deals/stats";
@@ -64,6 +67,8 @@ export function DealsView({ data, tab, selectedId, initialStage }: { data: Deals
   const [busy, setBusy] = useState<string | null>(null);
   const [highlight, setHighlight] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const phone = useIsPhone();
   const [form, setForm] = useState({ brand: "", title: "", fee: "", scope: "" });
 
   const selected = deals.find((d) => d.id === selectedId) ?? (tab === "pipeline" ? [...deals].filter((d) => isOpen(d.step)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null : null);
@@ -151,9 +156,15 @@ export function DealsView({ data, tab, selectedId, initialStage }: { data: Deals
   const panel = selected && tab !== "rate" && tab !== "contacts" ? <SlideIn key={selected.id}><DealPanel deal={selected} onClose={() => go({ deal: null })} /></SlideIn> : null;
 
   return (
-    <div className="mx-auto max-w-[2000px] pb-56">
+    <div className="mx-auto max-w-[2000px] pb-36 lg:pb-56">
       {tab !== "rate" && <DealsVoice open={explicit ? selected : null} busy={busy === "voice"} onSubmit={(t) => void speak(t)} />}
-      <header className="flex flex-wrap items-start justify-between gap-3 pt-1">
+      {/* Phone header: the title, search and add. Voice is the big mic button. */}
+      <header className="flex items-center gap-3 pt-1 lg:hidden">
+        <h1 className="flex-1 text-[30px] font-bold leading-tight tracking-tight text-ink">Brand deals</h1>
+        {tab === "pipeline" && deals.length > 0 && <button onClick={() => setSearching((v) => !v)} aria-label="Search deals" aria-pressed={searching} className="grid size-12 place-items-center rounded-2xl border border-border bg-white shadow-sm"><Search className="size-5" /></button>}
+        <button onClick={() => setAdding(true)} aria-label="Add a deal by hand" className="grid size-12 place-items-center rounded-2xl bg-ink text-white shadow-sm active:scale-95"><Plus className="size-5" /></button>
+      </header>
+      <header className="hidden flex-wrap items-start justify-between gap-3 pt-1 lg:flex">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-ink">Brand deals</h1>
           <p className="text-sm text-muted-foreground">Say what happened with a brand. Goonj files it, dates it and reminds you.</p>
@@ -165,7 +176,7 @@ export function DealsView({ data, tab, selectedId, initialStage }: { data: Deals
         </div>
       </header>
 
-      <nav role="tablist" aria-label="Brand deals sections" className="mt-3 flex gap-6 overflow-x-auto border-b border-border">
+      <nav role="tablist" aria-label="Brand deals sections" className="mt-3 flex gap-6 overflow-x-auto border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {TABS.map((t) => (
           <Link key={t.id} href={`/deals${t.id === "pipeline" ? "" : `?tab=${t.id}`}${explicit && selected && t.id !== "rate" && t.id !== "contacts" ? `${t.id === "pipeline" ? "?" : "&"}deal=${selected.id}` : ""}`} replace scroll={false} role="tab" aria-selected={tab === t.id} className={cn("-mb-px shrink-0 border-b-2 px-1 pb-2.5 pt-1 text-sm font-semibold transition-colors", tab === t.id ? "border-ink text-ink" : "border-transparent text-muted-foreground hover:text-ink")}>
             {t.label}{tab === t.id && <span className="sr-only"> (selected)</span>}
@@ -173,7 +184,8 @@ export function DealsView({ data, tab, selectedId, initialStage }: { data: Deals
         ))}
       </nav>
 
-      <div className={cn("mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4", (tab === "payments" || tab === "contacts" || tab === "rate") && "hidden")}>
+      {(tab === "pipeline" || tab === "table") && deals.length > 0 && <div className="mt-4 lg:hidden"><PhoneTiles stats={stats} deals={deals} /></div>}
+      <div className={cn("mt-4 hidden grid-cols-2 gap-3 lg:grid lg:grid-cols-4", (tab === "payments" || tab === "contacts" || tab === "rate") && "lg:hidden")}>
         {kpis.map((k, i) => (
           <Rise key={k.label} index={i} className="surface px-5 py-3.5"><p className="text-sm text-muted-foreground">{k.label}</p><p className="mt-0.5 text-[28px] font-bold leading-tight tabular-nums text-ink">{k.value}</p><p className="text-sm text-muted-foreground">{k.sub}</p></Rise>
         ))}
@@ -200,33 +212,39 @@ export function DealsView({ data, tab, selectedId, initialStage }: { data: Deals
               <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground"><li>“boAt ne 60K offer kiya, 1 reel 2 stories”</li><li>“Zostel ne 45K pe haan bola, draft 16 Dec”</li><li>“Skybags ka payment aa gaya”</li></ul>
             </Empty></div>
           ) : (
-            <div className={SPLIT}>
-              <div className="min-w-0"><Pipeline deals={deals} stats={stats} selectedId={selected?.id ?? null} highlight={highlight} onSelect={(id) => go({ deal: id })} /></div>
-              <Side explicit={explicit}>{panel ?? <div className="surface p-6 text-center text-sm text-muted-foreground">Pick a deal to see its details, or say its name.</div>}</Side>
-            </div>
+            <>
+              <div className="lg:hidden"><DealList deals={deals} selectedId={explicit ? selected?.id ?? null : null} highlight={highlight} searching={searching} onCloseSearch={() => setSearching(false)} onSelect={(id) => go({ deal: id })} /></div>
+              <div className={cn(SPLIT, "hidden lg:grid")}>
+                <div className="min-w-0"><Pipeline deals={deals} stats={stats} selectedId={selected?.id ?? null} highlight={highlight} onSelect={(id) => go({ deal: id })} /></div>
+                {!phone && <Side explicit={explicit}>{panel ?? <div className="surface p-6 text-center text-sm text-muted-foreground">Pick a deal to see its details, or say its name.</div>}</Side>}
+              </div>
+            </>
           )
         )}
         {tab === "table" && (
-          <div className={SPLIT}><div className="min-w-0"><TableTab deals={deals} selectedId={selected?.id ?? null} initialStage={initialStage} onSelect={(id) => go({ deal: id })} /></div>{panel && <Side explicit={explicit}>{panel}</Side>}</div>
+          <div className={SPLIT}><div className="min-w-0"><TableTab deals={deals} selectedId={selected?.id ?? null} initialStage={initialStage} onSelect={(id) => go({ deal: id })} /></div>{panel && !phone && <Side explicit={explicit}>{panel}</Side>}</div>
         )}
         {tab === "payments" && (
-          <div className={SPLIT}><div className="min-w-0"><PaymentsTab deals={deals} onOpen={(id) => go({ tab: "pipeline", deal: id })} /></div>{panel && <Side explicit={explicit}>{panel}</Side>}</div>
+          <div className={SPLIT}><div className="min-w-0"><PaymentsTab deals={deals} onOpen={(id) => go({ tab: "pipeline", deal: id })} /></div>{panel && !phone && <Side explicit={explicit}>{panel}</Side>}</div>
         )}
         {tab === "contacts" && <ContactsTab contacts={data.contacts} />}
         {tab === "rate" && <RateCardTab items={data.rate.items} terms={data.rate.terms} suggestions={data.suggestions} researchAsk={data.researchAsk} handle={data.creator.handle} />}
       </div>
 
-      {adding && (
-        <div role="dialog" aria-modal="true" aria-label="Add a deal" className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" onClick={() => setAdding(false)}>
-          <form onSubmit={(e) => { e.preventDefault(); void addDeal(); }} onClick={(e) => e.stopPropagation()} className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-2xl">
-            <h2 className="text-lg font-bold text-ink">Add a deal</h2>
-            {([["brand", "Brand", "e.g. boAt"], ["title", "Deal name (optional)", "e.g. Airdopes travel edit"], ["fee", "Fee (optional)", "e.g. 60K or 40-45K"], ["scope", "Scope (optional)", "e.g. 1 reel + 2 stories"]] as const).map(([k, label, ph]) => (
-              <label key={k} className="block text-sm"><span className="mb-1 block text-muted-foreground">{label}</span><input autoFocus={k === "brand"} aria-label={label} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} placeholder={ph} className="h-10 w-full rounded-lg border border-border px-3 outline-none focus:border-ink" /></label>
-            ))}
-            <div className="flex justify-end gap-2 pt-1"><button type="button" onClick={() => setAdding(false)} className="px-3 text-sm text-muted-foreground">Cancel</button><button type="submit" disabled={!form.brand.trim() || busy === "add"} className="rounded-lg bg-ink px-5 py-2 text-sm font-semibold text-white disabled:opacity-40">{busy === "add" ? "Adding…" : "Add deal"}</button></div>
-          </form>
-        </div>
-      )}
+      <Sheet open={adding} onClose={() => setAdding(false)} label="Add a deal" className="pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <form onSubmit={(e) => { e.preventDefault(); void addDeal(); }} className="space-y-3 overflow-y-auto px-5 pb-2 pt-4">
+          <h2 className="text-xl font-bold text-ink">Add a deal</h2>
+          {([["brand", "Brand", "e.g. boAt"], ["title", "Deal name (optional)", "e.g. Airdopes travel edit"], ["fee", "Fee (optional)", "e.g. 60K or 40-45K"], ["scope", "Scope (optional)", "e.g. 1 reel + 2 stories"]] as const).map(([k, label, ph]) => (
+            <label key={k} className="block text-sm"><span className="mb-1 block text-muted-foreground">{label}</span><input autoFocus={k === "brand"} aria-label={label} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} placeholder={ph} className="h-12 w-full rounded-xl border border-border px-3.5 text-[16px] outline-none focus:border-ink" /></label>
+          ))}
+          <div className="flex justify-end gap-2 pt-1"><button type="button" onClick={() => setAdding(false)} className="px-3 text-sm text-muted-foreground">Cancel</button><button type="submit" disabled={!form.brand.trim() || busy === "add"} className="rounded-xl bg-ink px-6 py-3 text-sm font-semibold text-white disabled:opacity-40">{busy === "add" ? "Adding…" : "Add deal"}</button></div>
+        </form>
+      </Sheet>
+
+      {/* On a phone an opened deal slides up over the list. */}
+      <Sheet open={phone && explicit && !!panel} onClose={() => go({ deal: null })} label="Deal" tall>
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-6 pt-2">{panel}</div>
+      </Sheet>
     </div>
   );
 }

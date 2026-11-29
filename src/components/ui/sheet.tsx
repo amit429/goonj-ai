@@ -43,7 +43,8 @@ export function Sheet({
   return createPortal(
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[70] flex items-end justify-center lg:items-center">
+        // While it slides away it must not catch clicks meant for the page underneath.
+        <motion.div className="fixed inset-0 z-[70] flex items-end justify-center lg:items-center" exit={{ pointerEvents: "none" }} transition={{ duration: 0 }}>
           <motion.div
             aria-hidden
             className="absolute inset-0 bg-ink/45"
@@ -65,7 +66,7 @@ export function Sheet({
             <span aria-hidden className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-border" />
             {children}
           </motion.div>
-        </div>
+        </motion.div>
       )}
     </AnimatePresence>,
     document.body,

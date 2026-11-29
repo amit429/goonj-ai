@@ -174,7 +174,7 @@ export function DealPanel({ deal, onClose }: { deal: DealView; onClose?: () => v
         <button onClick={() => void invoice()} disabled={busy === "invoice" || deal.step === "lost"} className="inline-flex h-12 items-center gap-2 rounded-xl border border-border px-5 text-sm font-semibold hover:bg-accent disabled:opacity-50">{busy === "invoice" ? <Loader2 className="size-4 animate-spin" /> : <FileText className="size-4" />}Invoice</button>
       </div>
       {pending && <span className="sr-only" role="status">Saving…</span>}
-      <p className="text-center text-xs text-muted-foreground">Hold <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">Space</kbd> and tell Goonj about this deal. <Link href="/deals?tab=payments" className="font-medium text-violet hover:underline">All payments</Link></p>
+      <p className="text-center text-xs text-muted-foreground"><span className="hidden lg:inline">Hold <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">Space</kbd></span><span className="lg:hidden">Tap the mic</span> and tell Goonj about this deal. <Link href="/deals?tab=payments" className="font-medium text-violet hover:underline">All payments</Link></p>
     </section>
   );
 }

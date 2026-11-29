@@ -1,5 +1,5 @@
 import { daysUntil, fmtDay, formatFee } from "./money";
-import { type DealView } from "./types";
+import { type DealView, type Step } from "./types";
 
 /** The line at the foot of a board card: what is happening next, or how it ended. */
 export function cardNote(d: DealView, now = new Date()): { text: string; tone: "warn" | "good" | "muted" } {
@@ -35,3 +35,39 @@ export const initialsOf = (brand: string) => {
   const words = brand.replace(/[^A-Za-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
   return (words.length > 1 ? words[0][0] + words[1][0] : brand.replace(/[^A-Za-z0-9]/g, "").slice(0, 2)).toUpperCase() || "?";
 };
+
+// ─── The phone's deal cards ─────────────────────────────────────────────────
+
+const BASE: Record<Step, number> = { lead: 0.06, talks: 0.18, confirmed: 0.3, draft: 0.3, live: 1, paid: 1, lost: 0 };
+const CAP: Record<Step, number> = { lead: 0.06, talks: 0.18, confirmed: 0.85, draft: 0.85, live: 1, paid: 1, lost: 0 };
+
+/** How far along a deal is, 0 to 1: its stage, and the deliverables ticked off inside it. */
+export function dealProgress(d: DealView): number {
+  const total = d.milestones.length;
+  const done = d.milestones.filter((m) => m.done).length;
+  const frac = total ? done / total : 0;
+  return Math.min(1, BASE[d.step] + (CAP[d.step] - BASE[d.step]) * frac);
+}
+
+const earliestOpen = (d: DealView) => d.milestones.filter((m) => !m.done && m.dueOn).sort((a, b) => a.dueOn!.localeCompare(b.dueOn!))[0];
+
+/** "Next: draft 1 · 8 Dec": the one thing to do next, in the card's bottom-left. */
+export function nextLine(d: DealView): string {
+  if (d.step === "paid") return d.closedAt ? `Paid ${fmtDay(d.closedAt.slice(0, 10))}` : "Paid";
+  const m = earliestOpen(d);
+  if (m) return `Next: ${m.title.toLowerCase()} · ${fmtDay(m.dueOn)}`;
+  if (d.nextAction) return `Next: ${d.nextAction}${d.nextActionOn ? ` · ${fmtDay(d.nextActionOn)}` : ""}`;
+  const invoiced = d.payments.find((p) => p.status === "invoiced" && p.invoicedOn);
+  if (invoiced) return `Invoice sent ${fmtDay(invoiced.invoicedOn)}`;
+  return d.step === "lead" ? "New lead" : "No next step yet";
+}
+
+/** The card's bottom-right: when it is due, or that you are waiting for money. */
+export function dueLabel(d: DealView, now = new Date()): { text: string; tone: "warn" | "good" | "muted" } {
+  if (d.step === "paid") return { text: "Paid", tone: "good" };
+  if (d.payments.some((p) => p.status !== "received") && (d.step === "live" || d.payments.some((p) => p.status === "invoiced"))) return { text: "Unpaid", tone: "warn" };
+  const m = earliestOpen(d);
+  if (m) return { text: `Due ${fmtDay(m.dueOn)}`, tone: daysUntil(m.dueOn!, now) <= 3 ? "warn" : "muted" };
+  if (d.nextActionOn) return { text: fmtDay(d.nextActionOn), tone: daysUntil(d.nextActionOn, now) <= 3 ? "warn" : "muted" };
+  return { text: "", tone: "muted" };
+}

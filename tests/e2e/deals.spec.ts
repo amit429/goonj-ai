@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { say as sayTo, waitForPageVoice } from "./helpers";
 
 async function openDeals(page: Page, path = "/deals") {
   await page.goto("/login");
@@ -8,11 +9,8 @@ async function openDeals(page: Page, path = "/deals") {
 }
 
 async function say(page: Page, text: string) {
-  // The page takes over the voice bar once it has loaded; typing before that would go to Ask.
-  await expect(page.getByText("Ask this page anything")).toHaveCount(0);
-  await page.getByRole("button", { name: "Type instead" }).click();
-  await page.getByRole("textbox", { name: /./ }).last().fill(text);
-  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await waitForPageVoice(page);
+  await sayTo(page, text);
 }
 
 const handled = new WeakSet<Page>();
@@ -261,5 +259,90 @@ test.describe("Brand deals", () => {
     const card = page.getByRole("link", { name: /Brand deals/ }).filter({ hasText: "Confirmed this month" });
     await expect(card).toContainText(/open deals? worth/);
     await expect(page.getByRole("heading", { name: "Up next" }).locator("..").locator("..")).toContainText(/boAt|Zostel|Uber/);
+  });
+});
+
+test.describe("Brand deals on a phone", () => {
+  test.describe.configure({ mode: "serial" });
+  test.skip(({ isMobile }) => !isMobile, "the phone layout");
+
+  async function removePhoneDeals(page: Page) {
+    acceptDialogs(page);
+    for (let i = 0; i < 6; i++) {
+      await page.goto("/deals");
+      await expect(page.getByRole("heading", { name: "Brand deals", level: 1 })).toBeVisible();
+      const mine = page.locator("[data-phone-deal]").filter({ hasText: "Phonebrand" }).first();
+      if ((await mine.count()) === 0) break;
+      await mine.click();
+      const sheet = page.getByRole("dialog", { name: "Deal" });
+      await sheet.getByRole("button", { name: "More for this deal" }).click();
+      await page.getByRole("menuitem", { name: "Delete deal" }).click();
+      await expect(sheet).toHaveCount(0, { timeout: 15_000 });
+    }
+  }
+
+  test("the design's phone screen: three numbers, stage chips, and a card for each deal", async ({ page }) => {
+    await openDeals(page);
+    await expect(page.getByRole("heading", { name: "Brand deals", level: 1 })).toBeVisible();
+    const tiles = page.getByLabel("Summary");
+    for (const k of ["Active", "Pipeline", "Unpaid"]) await expect(tiles.getByText(k, { exact: true })).toBeVisible();
+    const chips = page.getByRole("group", { name: "Filter by stage" });
+    await expect(chips.getByRole("button", { name: /^All \d+/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("[data-phone-deal]").first()).toBeVisible();
+    const cards = await page.locator("[data-phone-deal]").count();
+    expect(cards).toBeGreaterThan(4);
+    await expect(page.getByRole("progressbar").first()).toBeVisible();
+    // The desktop board is not on a phone.
+    await expect(page.getByRole("region", { name: "Negotiating column" })).toHaveCount(0);
+
+    // Filter by stage, then search.
+    await chips.getByRole("button", { name: /^Live \d+/ }).click();
+    await expect(page.locator("[data-phone-deal]").filter({ hasText: "Mamaearth" })).toBeVisible();
+    await expect(page.locator("[data-phone-deal]").filter({ hasText: "Zostel" })).toHaveCount(0);
+    await chips.getByRole("button", { name: /^All \d+/ }).click();
+    await page.getByRole("button", { name: "Search deals" }).click();
+    await page.getByRole("textbox", { name: "Search deals" }).fill("zost");
+    await expect(page.locator("[data-phone-deal]")).toHaveCount(1);
+    await page.getByRole("textbox", { name: "Search deals" }).fill("nothing like this");
+    await expect(page.getByText("No deal matches that")).toBeVisible();
+  });
+
+  test("a deal opens as a sheet with its details", async ({ page }) => {
+    await openDeals(page);
+    await page.locator("[data-phone-deal]").filter({ hasText: "boAt" }).click();
+    const sheet = page.getByRole("dialog", { name: "Deal" });
+    const panel = sheet.getByRole("region", { name: "boAt deal" });
+    await expect(panel).toContainText("₹60,000");
+    await expect(panel.getByRole("checkbox", { name: "Reopen Script approved by brand" })).toBeVisible();
+    await expect(sheet).toContainText("Tap the mic");
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+  });
+
+  test("add by hand, and by voice through the big mic, then clean up", async ({ page }) => {
+    test.setTimeout(150_000);
+    await openDeals(page);
+    try {
+      await removePhoneDeals(page);
+      await page.goto("/deals");
+      await page.getByRole("button", { name: "Add a deal by hand" }).click();
+      const add = page.getByRole("dialog", { name: "Add a deal" });
+      await add.getByRole("textbox", { name: "Brand" }).fill("Phonebrand Hand");
+      await add.getByRole("textbox", { name: "Fee (optional)" }).fill("40-45K");
+      await add.getByRole("button", { name: "Add deal", exact: true }).click();
+      // The new deal opens on its own.
+      await expect(page.getByRole("dialog", { name: "Deal" }).getByRole("region", { name: "Phonebrand Hand deal" })).toContainText("₹40–45K", { timeout: 20_000 });
+      await page.keyboard.press("Escape");
+      await expect(page.locator("[data-phone-deal]").filter({ hasText: "Phonebrand Hand" })).toBeVisible();
+
+      // By voice: it is read back first, and only written once confirmed.
+      await say(page, "Phonebrand Voice ne 50K offer kiya, 1 reel");
+      const card = page.getByRole("region", { name: "Goonj understood" });
+      await expect(card).toContainText("New deal · Phonebrand Voice", { timeout: 30_000 });
+      await card.getByRole("button", { name: /save it/ }).click();
+      await expect(page.getByRole("dialog", { name: "Deal" }).getByRole("region", { name: "Phonebrand Voice deal" })).toBeVisible({ timeout: 30_000 });
+    } finally {
+      await removePhoneDeals(page);
+    }
   });
 });
