@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Check, Clock, Info, Loader2 } from "lucide-react";
+import { Check, Clock, Info, Loader2, Radar } from "lucide-react";
 import { decideAction } from "@/actions/ask";
 import { PostTile } from "@/components/onboarding/post-tile";
 import { Button } from "@/components/ui/button";
+import { Sheet } from "@/components/ui/sheet";
+import { useIsPhone } from "@/hooks/use-is-phone";
 import type { Block } from "@/lib/ask/blocks";
 import { formatCompact } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -32,18 +34,39 @@ function ConfirmCard({ block }: { block: Extract<Block, { type: "confirm" }> }) 
   const router = useRouter();
   const [status, setStatus] = useState(block.status);
   const [pending, start] = useTransition();
+  const phone = useIsPhone();
+  const [sheetOpen, setSheetOpen] = useState(true);
   const decide = (d: "yes" | "no") =>
     start(async () => {
       const r = await decideAction(block.actionId, d);
       setStatus(r.ok ? d : "expired");
       router.refresh(); // the outcome is saved in the thread and shows up below
     });
+  // On a phone the question slides up from the bottom, as in the design; the card stays in the thread.
+  const asSheet = phone && status === "pending" && sheetOpen;
   return (
+    <>
+    <Sheet open={asSheet} onClose={() => setSheetOpen(false)} label={block.title} className="pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="px-5 pb-2 pt-4">
+        <div className="flex items-start gap-3">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-sky-soft text-sky"><Radar className="size-6" /></span>
+          <div className="min-w-0"><h2 className="text-xl font-bold leading-tight text-ink">Keep tracking this?</h2><p className="mt-1 text-[15px] text-muted-foreground">Nothing is saved until you say yes.</p></div>
+        </div>
+        <p className="mt-4 rounded-2xl bg-muted/70 p-4 text-[16px] leading-relaxed text-ink">{block.summary}</p>
+        <div className="mt-4 grid grid-cols-[1fr_2fr] gap-3">
+          <button onClick={() => decide("no")} disabled={pending} className="h-14 rounded-2xl border border-border bg-white text-[16px] font-bold text-ink disabled:opacity-50">Discard</button>
+          <button onClick={() => decide("yes")} disabled={pending} className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-ink text-[16px] font-bold text-white disabled:opacity-50">{pending && <Loader2 className="size-4 animate-spin" />}{block.yesLabel ?? "Yes, track it"}</button>
+        </div>
+        <p className="mt-3 pb-1 text-center text-sm text-muted-foreground">Or say &ldquo;haan&rdquo; or &ldquo;nahi&rdquo;</p>
+      </div>
+    </Sheet>
     <div className="rounded-2xl border-2 border-ink bg-white p-5">
       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Confirm · 1 change</p>
       <p className="mt-2 text-lg font-bold text-ink">{block.title}</p>
-      <p className="mt-1 text-[15px] text-ink/80">{block.summary}</p>
-      {status === "pending" ? (
+      {!asSheet && <p className="mt-1 text-[15px] text-ink/80">{block.summary}</p>}
+      {status === "pending" && asSheet ? (
+        <p className="mt-3 text-sm text-muted-foreground">Waiting for your yes…</p>
+      ) : status === "pending" ? (
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <Button onClick={() => decide("yes")} disabled={pending}>{pending && <Loader2 className="animate-spin" />}{block.yesLabel ?? "Yes, track it"}</Button>
           <Button variant="ghost" onClick={() => decide("no")} disabled={pending}>Discard</Button>
@@ -55,6 +78,7 @@ function ConfirmCard({ block }: { block: Extract<Block, { type: "confirm" }> }) 
         </p>
       )}
     </div>
+    </>
   );
 }
 

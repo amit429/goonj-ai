@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, Loader2, Plus, Search } from "lucide-react";
+import { ArrowLeft, Check, Loader2, MoreHorizontal, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { proposeSaveAngles } from "@/actions/ask";
+import { Sheet } from "@/components/ui/sheet";
 import type { AnswerSources, Block, UserMeta } from "@/lib/ask/blocks";
+import { highlight } from "@/lib/voice/pickups";
 import { cn } from "@/lib/utils";
 import { useAsk } from "./ask-provider";
 import { BlockView } from "./blocks";
@@ -86,8 +88,46 @@ function WhatYouSaid({ text, raw }: { text: string; raw?: string }) {
           </div>
         )}
       </div>
-      <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-ink">{mode === "raw" && raw ? raw : text}</p>
+      <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-ink">{mode === "raw" && raw ? raw : highlight(text).map((p, i) => (p.hot ? <mark key={i} className="rounded bg-lime-soft px-0.5 text-ink">{p.text}</mark> : <span key={i}>{p.text}</span>))}</p>
     </section>
+  );
+}
+
+const PHONE_TITLE: Record<ThreadKind, string> = { ask: "Ask", dump: "Brain dump", brainstorm: "Brainstorm" };
+
+function ago(iso: string) {
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  return m < 2 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
+}
+
+/** The phone's list of past threads, since the laptop's side list does not fit. */
+function PhoneThreads({ tab, threads, onAsk }: { tab: ThreadKind; threads: ThreadItem[]; onAsk: (q: string) => void }) {
+  return (
+    <div className="mb-1 space-y-5 lg:hidden">
+      <section aria-label="Recent">
+        <h2 className="mb-2.5 text-[15px] font-semibold text-ink/80">Recent</h2>
+        <ul className="space-y-2.5">
+          {threads.slice(0, 20).map((t) => (
+            <li key={t.id}>
+              <Link href={`/ask/${t.id}`} className="block rounded-2xl border border-border bg-white p-4 transition-colors active:bg-accent/60">
+                <p className="line-clamp-2 text-[16px] font-semibold leading-snug text-ink">{t.title}</p>
+                <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+                  <span className={cn("rounded-md px-1.5 py-0.5 text-xs font-semibold", KIND_BADGE[t.kind].cls)}>{KIND_BADGE[t.kind].label}</span>
+                  <span className="min-w-0 flex-1 truncate">{t.summary}</span>
+                  <span className="shrink-0" suppressHydrationWarning>{ago(t.updatedAt)}</span>
+                </p>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section aria-label="Try asking">
+        <h2 className="mb-2.5 text-[15px] font-semibold text-ink/80">{tab === "ask" ? "Try asking" : tab === "dump" ? "Try dumping" : "Try brainstorming"}</h2>
+        <div className="flex flex-col gap-2">
+          {TAB_CONTENT[tab].examples.map((q) => <button key={q} onClick={() => onAsk(q)} className="rounded-2xl bg-white px-4 py-3 text-left text-[15px] text-ink ring-1 ring-border active:bg-accent/60">{q.length > 90 ? `${q.slice(0, 88)}…` : q}</button>)}
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -98,6 +138,7 @@ export function AskView({
   const { live, send, clearLive } = useAsk();
   const [query, setQuery] = useState("");
   const [saving, startSaving] = useTransition();
+  const [more, setMore] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -108,8 +149,10 @@ export function AskView({
     if (!activeId && live && (live.messageId || live.error)) clearLive();
   }, [activeId, live, clearLive]);
   useEffect(() => {
+    // Follow a conversation as it grows; a landing page with only a list stays at the top.
+    if (messages.length === 0 && !live) return;
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages.length, live?.blocks.length]);
+  }, [messages.length, live]);
 
   const liveHere = live && (!live.threadId || live.threadId === activeId || !activeId);
   const askHere = (q: string) => send(q, { via: "typed" }, activeId ?? undefined);
@@ -131,6 +174,11 @@ export function AskView({
   const backKind: ThreadKind = threadKind ?? "ask";
   const backHref = backKind === "ask" ? "/ask" : `/ask?tab=${backKind}`;
 
+  const dumpBlock = shown.flatMap((m) => m.blocks).find((b) => b.type === "dump");
+  const dumpItems = dumpBlock && dumpBlock.type === "dump" ? dumpBlock.ideas.length + dumpBlock.plans.length + dumpBlock.todos.length + dumpBlock.questions.length + dumpBlock.research.length : 0;
+  const spoken = (firstUser?.meta as UserMeta | undefined)?.durationS;
+  const dumpSubtitle = [spoken ? `${Math.floor(spoken / 60)}:${String(Math.round(spoken % 60)).padStart(2, "0")}` : null, "cleaned up", `${dumpItems} item${dumpItems === 1 ? "" : "s"} found`].filter(Boolean).join(" · ");
+
   const turnIntoIdeas = () =>
     startSaving(async () => {
       if (!activeId) return;
@@ -151,9 +199,9 @@ export function AskView({
   );
 
   const conversation = (
-    <section className="min-w-0 space-y-4 pb-56">
+    <section className="min-w-0 space-y-4 pb-40 lg:pb-56">
       {messages.length === 0 && !live && (
-        <div key={tab} className="surface animate-in fade-in slide-in-from-bottom-2 p-8 text-center duration-300">
+        <div key={tab} className={cn("surface animate-in fade-in slide-in-from-bottom-2 p-6 text-center duration-300 lg:p-8", !activeId && filtered.length > 0 && "max-lg:hidden")}>
           <div className="flex justify-center">{(() => { const Art = TAB_CONTENT[tab].Art; return <Art />; })()}</div>
           <span className={cn("mt-4 inline-block rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide", TAB_CONTENT[tab].soft)}>{TAB_CONTENT[tab].label}</span>
           <h2 className="mt-3 text-2xl font-bold tracking-tight text-ink">{TAB_CONTENT[tab].title}</h2>
@@ -165,7 +213,7 @@ export function AskView({
               </li>
             ))}
           </ol>
-          <p className="mt-6 text-sm font-medium text-ink">Hold <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">Space</kbd> and say it, or try one:</p>
+          <p className="mt-6 text-sm font-medium text-ink"><span className="hidden lg:inline">Hold <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">Space</kbd> and say it, or try one:</span><span className="lg:hidden">Tap the mic and say it, or try one:</span></p>
           <div className="mt-3 flex flex-col items-center gap-2">
             {TAB_CONTENT[tab].examples.map((q) => (
               <button key={q} onClick={() => send(q, { via: "typed" }, "")} className="max-w-xl rounded-2xl border border-border bg-white px-4 py-2 text-left text-sm text-ink hover:bg-accent">
@@ -203,7 +251,17 @@ export function AskView({
   // Fixed header: the page name and its actions stay put while the page scrolls.
   const header = (
     <header className="sticky top-0 z-30 -mx-2 bg-background/95 px-2 pb-3 pt-2 backdrop-blur">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-6">
+      {activeId && (
+        <div className="flex items-center gap-3 lg:hidden">
+          <Link href={backHref} aria-label={`Back to ${TAB_CONTENT[backKind].label}`} className="grid size-11 shrink-0 place-items-center rounded-2xl border border-border bg-white"><ArrowLeft className="size-5" /></Link>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[20px] font-bold leading-tight text-ink">{PHONE_TITLE[backKind]}</p>
+            {dumpLayout && <p className="truncate text-sm text-muted-foreground">{dumpSubtitle}</p>}
+          </div>
+          <button onClick={() => setMore(true)} aria-label="More" className="grid size-11 shrink-0 place-items-center rounded-2xl border border-border bg-white"><MoreHorizontal className="size-5" /></button>
+        </div>
+      )}
+      <div className={cn("flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-6", activeId && "max-lg:hidden")}>
         <div className="min-w-0 flex-1">
           {activeId ? (
             <>
@@ -215,7 +273,7 @@ export function AskView({
           ) : (
             <>
               <h1 className="text-2xl font-bold tracking-tight text-ink">Ask</h1>
-              <p className="text-sm text-muted-foreground">{TAB_CONTENT[tab].subtitle}</p>
+              <p className="hidden text-sm text-muted-foreground sm:block">{TAB_CONTENT[tab].subtitle}</p>
             </>
           )}
         </div>
@@ -263,6 +321,7 @@ export function AskView({
   return (
     <div className="space-y-4">
       {header}
+      {!activeId && filtered.length > 0 && <PhoneThreads tab={tab} threads={filtered} onAsk={(q) => send(q, { via: "typed" }, "")} />}
       <div className={cn("grid grid-cols-1 gap-4", brainstormLayout ? "lg:grid-cols-[minmax(0,1fr)_300px]" : "lg:grid-cols-[260px_minmax(0,1fr)_260px]")}>
         {!brainstormLayout && (
           <aside className="hidden lg:block">
@@ -340,6 +399,13 @@ export function AskView({
           )}
         </aside>
       </div>
+      <Sheet open={more} onClose={() => setMore(false)} label="More" className="pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="space-y-1 px-3 pb-2 pt-3">
+          <Link href={backHref} onClick={() => setMore(false)} className="flex h-12 items-center rounded-xl px-3 text-[16px] text-ink active:bg-accent">All {TAB_CONTENT[backKind].label.toLowerCase()}</Link>
+          {!dumpLayout && <button onClick={() => { setMore(false); askHere("Summarise this thread"); }} className="flex h-12 w-full items-center rounded-xl px-3 text-left text-[16px] text-ink active:bg-accent">Summarise this thread</button>}
+          {brainstormLayout && <button onClick={() => { setMore(false); turnIntoIdeas(); }} disabled={kept.length === 0 || saving} className="flex h-12 w-full items-center rounded-xl px-3 text-left text-[16px] text-ink active:bg-accent disabled:opacity-40">{kept.length ? `Turn into ideas (${kept.length})` : "Keep an angle to turn it into ideas"}</button>}
+        </div>
+      </Sheet>
     </div>
   );
 }

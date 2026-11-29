@@ -27,11 +27,56 @@ test("typed question streams an answer with table, posts and follow-ups; follow-
   await expect(page.getByText("Create a weekly tracker?")).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Yes, track it" }).click();
   await expect(page.getByText("Tracker added")).toBeVisible();
-  await expect(page.getByText("Saved")).toBeVisible();
+  await expect(page.getByText("Saved").first()).toBeVisible();
 });
 
 test("questions for flows still being built say so honestly", async ({ page }) => {
   await openAsk(page);
   await typeQuestion(page, "Number two ka 30 second script Hinglish mein");
   await expect(page.getByText("Writing is coming soon")).toBeVisible({ timeout: 30_000 });
+});
+
+test.describe("Ask on a phone", () => {
+  test.skip(({ isMobile }) => !isMobile, "the phone layout");
+
+  test("the landing page lists your threads; a thread has the design's back-and-menu header", async ({ page }) => {
+    await openAsk(page);
+    await expect(page.getByRole("tab", { name: "Questions" })).toBeVisible();
+    const recent = page.getByRole("region", { name: "Recent" });
+    await expect(recent).toBeVisible();
+    await recent.getByRole("link").first().click();
+    await expect(page).toHaveURL(/\/ask\/[0-9a-f-]{36}/);
+    await expect(page.getByRole("link", { name: "Back to Questions" })).toBeVisible();
+    await page.getByRole("button", { name: "More" }).click();
+    await expect(page.getByRole("dialog", { name: "More" }).getByText("Summarise this thread")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.getByRole("link", { name: "Back to Questions" }).click();
+    await expect(page).toHaveURL(/\/ask$/);
+  });
+
+  test("a brain dump is a checklist: keep or discard each item, then save once", async ({ page }) => {
+    await openAsk(page);
+    await page.goto("/ask?tab=dump");
+    await page.getByRole("region", { name: "Recent" }).getByRole("link").first().click();
+    await expect(page.getByRole("link", { name: "Back to Brain dumps" })).toBeVisible();
+    await expect(page.getByText("cleaned up")).toBeVisible();
+    const items = page.locator("[data-dump-row]");
+    await expect(items.first()).toBeVisible();
+    const filters = page.getByRole("group", { name: "Filter items" });
+    await expect(filters.getByRole("button", { name: /^All \d+/ })).toHaveAttribute("aria-pressed", "true");
+
+    const save = page.getByRole("button", { name: /^Save \d+ items?$/ });
+    const before = Number((await save.textContent())!.match(/\d+/)![0]);
+    // Discarding one drops the count and marks it; keeping it again restores both.
+    await items.first().getByRole("button", { name: /^Discard:/ }).click();
+    await expect(items.first()).toContainText("Marked as discard");
+    await expect(page.getByRole("button", { name: new RegExp(`^Save ${before - 1} items?$`) })).toBeVisible();
+    await items.first().getByRole("button", { name: /^Keep:/ }).click();
+    await expect(page.getByRole("button", { name: new RegExp(`^Save ${before} items?$`) })).toBeVisible();
+
+    // A filter narrows the list.
+    await filters.getByRole("button", { name: /^Ideas \d+/ }).click();
+    for (const row of await items.all()) await expect(row).toContainText("IDEA");
+    await expect(page.getByRole("button", { name: "Add to this dump by voice" })).toBeVisible();
+  });
 });
