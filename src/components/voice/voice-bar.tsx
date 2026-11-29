@@ -96,7 +96,7 @@ export function VoiceBar({ engine, dictionary }: { engine: SpeechEngine; diction
   const hint = engine === "gemini" ? "Auto · Hinglish" : "Browser speech · Hindi";
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-20 z-40 flex justify-center px-4 lg:bottom-6 lg:left-[276px]">
+    <div className="pointer-events-none fixed inset-x-0 bottom-20 z-40 flex justify-center px-4 lg:bottom-6 lg:left-[276px] print:hidden">
       <div className="pointer-events-auto flex w-full max-w-[680px] flex-col items-stretch gap-3">
         {draft && (
           <div className="rounded-2xl bg-white p-4 shadow-xl ring-1 ring-border">

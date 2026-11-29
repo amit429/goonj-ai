@@ -24,12 +24,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <AskProvider>
     <VoiceTargetProvider>
-    <div className="min-h-dvh lg:flex lg:gap-4 lg:p-3">
-      <div className="hidden lg:block">
+    <div className="min-h-dvh lg:flex lg:gap-4 lg:p-3 print:block print:p-0">
+      <div className="hidden lg:block print:hidden">
         <Sidebar user={shellUser} mode={modeOf(capabilities)} />
       </div>
       <MobileHeader user={shellUser} />
-      <main className="min-w-0 flex-1 px-4 pb-24 pt-2 lg:px-2 lg:pb-8 lg:pt-1">{children}</main>
+      <main className="min-w-0 flex-1 px-4 pb-24 pt-2 lg:px-2 lg:pb-8 lg:pt-1 print:p-0">{children}</main>
       <MobileTabs />
       <VoiceBar engine={capabilities.speech} dictionary={[]} />
     </div>

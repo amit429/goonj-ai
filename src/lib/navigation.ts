@@ -40,7 +40,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/ask", label: "Ask", icon: MessageCircle, ready: true },
       { href: "/ideas", label: "Ideas & scripts", icon: Lightbulb, ready: true },
       { href: "/calendar", label: "Calendar", icon: CalendarDays, ready: false },
-      { href: "/deals", label: "Brand deals", icon: Briefcase, ready: false },
+      { href: "/deals", label: "Brand deals", icon: Briefcase, ready: true },
     ],
   },
   {
