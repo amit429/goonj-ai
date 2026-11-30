@@ -43,7 +43,6 @@ Goonj sends it to the right agent and writes it all down.
 - [Data, privacy and honesty](#-data-privacy-and-honesty)
 - [Troubleshooting](#-troubleshooting)
 - [Roadmap](#-roadmap)
-- [Hackathon checklist](#-hackathon-checklist)
 
 ---
 
@@ -488,24 +487,8 @@ Every push to `main` deploys automatically.
 
 ---
 
-## ✅ Hackathon checklist
-
-| Rule | How Goonj meets it |
-|---|---|
-| A working prototype, one core flow end to end | Speak anything and get a written, sourced result, across Ask, brain dumps, scripts, research, deals and calendar |
-| The main task is done by speaking | Every flow starts with voice; taps only confirm or edit |
-| Public GitHub repo | [github.com/amit429/goonj-ai](https://github.com/amit429/goonj-ai) |
-| `docker-compose.yml`, starts with one command | `docker compose up` runs the database, migrations, seed and web app |
-| Main screen starts without secret keys | Sample creators, browser speech and rules; a **"Key not set"** notice on Home |
-| Own code written during the hackathon | About 24,000 lines of TypeScript in `src/`, plus tests |
-| Live link (bonus) | **https://goonj-ai.vercel.app**, with keys stored as Vercel secrets |
-
----
-
 <div align="center">
 
 **Know what's working. Plan what's next. All with your voice.**
-
-Built by [Amit Pile](https://github.com/amit429) for the hackathon, November 2026.
 
 </div>
