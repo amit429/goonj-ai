@@ -10,7 +10,7 @@
 Talk about anything (your ideas, your numbers, your brand deals, your week) in Hindi, English or Hinglish.
 Goonj sends it to the right agent and writes it all down.
 
-[**Live demo →**](https://goonj-ai.vercel.app) &nbsp;·&nbsp; [Quick start](#-quick-start-one-command-no-keys) &nbsp;·&nbsp; [Features](#-features) &nbsp;·&nbsp; [Environment variables](#-environment-variables) &nbsp;·&nbsp; [Architecture](#-architecture)
+[**Live demo →**](https://goonj-ai.vercel.app) &nbsp;·&nbsp; [Quick start](#-quick-start-one-command) &nbsp;·&nbsp; [Features](#-features) &nbsp;·&nbsp; [Environment variables](#-environment-variables) &nbsp;·&nbsp; [Architecture](#-architecture)
 
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-0B0B0F?logo=nextdotjs&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-0B0B0F?logo=react&logoColor=61DAFB)
@@ -31,10 +31,10 @@ Goonj sends it to the right agent and writes it all down.
 ## Contents
 
 - [Why Goonj exists](#-why-goonj-exists)
-- [Quick start (one command, no keys)](#-quick-start-one-command-no-keys)
+- [Quick start (one command)](#-quick-start-one-command)
 - [Features](#-features)
 - [How voice works](#-how-voice-works)
-- [No-key mode vs live mode](#-no-key-mode-vs-live-mode)
+- [Live data vs sample data](#-live-data-vs-sample-data)
 - [Environment variables](#-environment-variables)
 - [Local development](#-local-development)
 - [Testing](#-testing)
@@ -66,7 +66,7 @@ Before a single reel is shot, a creator has to:
 
 ---
 
-## 🚀 Quick start (one command, no keys)
+## 🚀 Quick start (one command)
 
 You need **Docker** with **Compose 2.24+**. That's all.
 
@@ -84,7 +84,7 @@ Then open **http://localhost:3000** in **Chrome or Edge** and click **"Try the d
 | `migrate` | Applies every migration and seeds the sample creator **@kabir.onthego**: 37 posts, 5 competitors, 12 brand deals and 8 calendar events. Then it exits. Safe to run again. |
 | `web` | The production Next.js server on port 3000 |
 
-- **No `.env` file and no API keys needed.** Without keys Goonj runs on bundled sample creators, the browser's built-in speech recognition and rule-based understanding. It shows a **"Key not set"** notice on Home.
+- **No `.env` file is needed to start.** Goonj opens on bundled sample creators.
 - **Demo account:** `kabir@demo.goonj.app` / `goonj-demo-2026`. It holds made-up data only.
 - On Compose older than 2.24, run `touch .env` first (the optional `env_file` needs 2.24+).
 - To use real keys: `cp .env.example .env`, fill in what you have, then `docker compose up --build`.
@@ -209,15 +209,15 @@ flowchart LR
 
 1. **Nothing is written without a yes.** Every change is read back first, and saving is one tap or one word. Deal and calendar changes can be undone exactly.
 2. **Numbers are grounded.** Every figure on screen comes from Goonj's own data (your posts, the reel, the deal). The model words the answer but never invents a number, and Goonj says what it can't see ("reach isn't public").
-3. **It works without AI.** Each agent has a rule-based path, so the whole app runs with no keys.
+3. **It always has an answer.** Each agent has a rule-based path, so a slow or failed model call never leaves you stuck.
 
 ---
 
-## 🔑 No-key mode vs live mode
+## 🔑 Live data vs sample data
 
 Goonj decides what it can do from the keys it finds. It needs no code change and no rebuild flags.
 
-| Capability | Live (key set) | No key (fallback) |
+| Capability | Live (key set) | Sample (fallback) |
 |---|---|---|
 | **Speech to text** | Gemini audio transcription, any language, mixed speech | The browser's speech recognition (Chrome or Edge), Hindi locale; typing always works |
 | **Understanding and writing** | Gemini in four tiers: *fast*, *smart*, *creative* (ideas and scripts) and *edit* (quick rewrites) | Rule-based routing and templates over the same data |
@@ -278,7 +278,7 @@ Keys are read **on the server only** and never reach the browser. Never prefix a
 | Variable | Default | What it does |
 |---|---|---|
 | `CRON_SECRET` | — | Protects `/api/cron/research`, which Vercel Cron calls daily to re-run briefs scheduled monthly. The route refuses to run without it. `openssl rand -hex 24` |
-| `DATA_MODE` | `auto` | `auto` uses live data wherever keys exist. `sample` forces the no-key path (the tests use it). `live` requires live data. |
+| `DATA_MODE` | `auto` | `auto` uses live data wherever keys exist. `sample` forces sample data (the tests use it). `live` requires live data. |
 | `DIAGNOSTICS_ENABLED` | on in dev, **off** in production and on Vercel | The developer-only call-log page (`/diagnostics`). Leave it unset on a public site. |
 
 Vercel sets `VERCEL_ENV`, `VERCEL_URL`, `VERCEL_BRANCH_URL` and `VERCEL_PROJECT_PRODUCTION_URL` itself. Goonj uses them for its public URL and auth's trusted origins.
@@ -379,7 +379,7 @@ flowchart TB
 
 ```
 goonj-ai/
-├── docker-compose.yml        # one command: db + migrate + web, no keys needed
+├── docker-compose.yml        # one command: db + migrate + web
 ├── docker-compose.dev.yml    # dev database only (port 5433)
 ├── Dockerfile                # deps → migrator → builder → runner
 ├── prisma/
@@ -455,7 +455,7 @@ Every push to `main` deploys automatically.
 | The mic does nothing / "Voice needs Chrome or Edge" | With no Gemini key, speech uses the browser's recognition, which needs **Chrome or Edge** and internet. Allow microphone access in the address bar, or type instead. |
 | `docker compose up` complains about `.env` | Compose is older than 2.24. Run `touch .env`, or update Docker. |
 | Port 5432 or 5433 already in use | The dev database uses **5433** on purpose. Stop the other Postgres, or change the port in `docker-compose.dev.yml` and `DATABASE_URL`. |
-| "Key not set: running on sample data" | Expected with no keys. Add `GEMINI_API_KEY` and/or `HIKERAPI_KEY` to `.env` and restart (`docker compose up --build` for Docker). |
+| "Key not set: running on sample data" | Expected until a key is added. Add `GEMINI_API_KEY` and/or `HIKERAPI_KEY` to `.env` and restart (`docker compose up --build` for Docker). |
 | A Link Lab report or research scan failed | Open **Diagnostics** (dev) and click **See the call**: you'll see the HTTP status and what the provider said. Check your HikerAPI balance there for free. |
 | Sign-in loops on the live site | `BETTER_AUTH_URL` must match the URL you're using, and `BETTER_AUTH_SECRET` must be set. |
 
@@ -472,7 +472,7 @@ Every push to `main` deploys automatically.
 - Brand deals
 - Calendar
 - The phone layout
-- A one-command Docker setup with no keys
+- A one-command Docker setup
 
 **Coming soon:**
 

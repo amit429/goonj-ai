@@ -67,7 +67,7 @@ export function PhoneSection() {
 const TRUST = [
   { t: "Grounded numbers", d: "Every figure comes from your posts, the reel or the deal. The AI words the answer but never invents a number.", icon: ShieldCheck, c: "bg-success-soft text-success" },
   { t: "Nothing saved without a yes", d: "Goonj shows what it understood first. Say “haan” to save, and Undo puts everything back exactly.", icon: CheckCircle2, c: "bg-violet-soft text-violet" },
-  { t: "Works with no keys", d: "Sample creators, your browser's speech and built-in rules run the whole app. One command with Docker.", icon: PlugZap, c: "bg-lime-soft text-[#3f5a00]" },
+  { t: "Voice first", d: "Notes, deals and plans are captured by talking, and every one can still be edited by hand.", icon: PlugZap, c: "bg-lime-soft text-[#3f5a00]" },
   { t: "Public data only", d: "Just a handle or link. No Instagram password, ever. Raw audio isn't stored.", icon: Lock, c: "bg-sky-soft text-sky" },
 ];
 
@@ -144,7 +144,7 @@ export function FinalCta({ signedIn }: { signedIn: boolean }) {
         <div className="relative mx-auto max-w-3xl">
           <motion.span initial={{ scale: 0.6, opacity: 0 }} whileInView={{ scale: 1, opacity: 1 }} viewport={{ once: true }} transition={{ type: "spring", stiffness: 200, damping: 14 }} className="mx-auto grid size-20 place-items-center rounded-[24px] bg-ink text-lime shadow-xl"><Mic className="size-9" /></motion.span>
           <BlurText as="h2" text="Know what's working. Plan what's next. All with your voice." className="mt-8 block text-[38px] font-semibold leading-[1.02] tracking-[-0.04em] text-ink sm:text-6xl" />
-          <Reveal delay={0.2}><p className="mx-auto mt-6 max-w-xl text-lg text-ink/70">Open the sample creator and try it. No sign-up, no keys, nothing to install.</p></Reveal>
+          <Reveal delay={0.2}><p className="mx-auto mt-6 max-w-xl text-lg text-ink/70">Open the sample creator and try it. No sign-up, nothing to install.</p></Reveal>
           <Reveal delay={0.3} className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <DemoButton signedIn={signedIn} />
             {!signedIn && <Link href="/signup" className="inline-flex h-14 items-center rounded-full bg-white/60 px-6 text-[16px] font-semibold text-ink ring-1 ring-ink/10 transition-colors hover:bg-white">Create your account</Link>}

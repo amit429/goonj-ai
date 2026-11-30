@@ -235,7 +235,7 @@ export function Hero({ signedIn }: { signedIn: boolean }) {
             <a href="#how" className="inline-flex h-14 items-center gap-2.5 rounded-full bg-white px-6 text-[16px] font-semibold text-ink ring-1 ring-border transition-colors hover:bg-white/70"><Play className="size-4 fill-ink" />See how it works</a>
           </motion.div>
           <motion.ul initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.5 }} className="mt-7 flex flex-wrap justify-center gap-x-5 gap-y-2 text-[13px] text-ink/55">
-            {["Runs with no API keys", "Desktop and phone", "Every number shows its source"].map((t) => <li key={t} className="flex items-center gap-1.5"><Check className="size-3.5 text-[#5c8a12]" strokeWidth={3} />{t}</li>)}
+            {["Talk, don't type", "Desktop and phone", "Every number shows its source"].map((t) => <li key={t} className="flex items-center gap-1.5"><Check className="size-3.5 text-[#5c8a12]" strokeWidth={3} />{t}</li>)}
           </motion.ul>
         </div>
       </div>
