@@ -4,7 +4,7 @@
 
 # Goonj
 
-### Say it. Goonj writes it.
+### Know what's working. Plan what's next. All with your voice.
 
 **The voice-first social media manager for India's small and mid-sized creators.**
 Talk about anything (your ideas, your numbers, your brand deals, your week) in Hindi, English or Hinglish.
@@ -504,7 +504,7 @@ Every push to `main` deploys automatically.
 
 <div align="center">
 
-**Creators should talk. Goonj does the typing.**
+**Know what's working. Plan what's next. All with your voice.**
 
 Built by [Amit Pile](https://github.com/amit429) for the hackathon, November 2026.
 
