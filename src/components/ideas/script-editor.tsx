@@ -142,7 +142,7 @@ export function ScriptEditor({ idea, script, bestWindow, preferredLang }: { idea
     setPending(null);
     if (!r.ok) return setNote({ text: r.error, bad: true });
     setLang(next.lang); setDurationS(next.durationS); setLocal(null); setChange(null);
-    setNote({ text: r.by === "rules" ? "First draft built from your idea's words. Add a Gemini key for a fully written script." : `Script ready · v${r.version}` });
+    setNote({ text: r.by === "rules" ? "First draft built from your idea's words." : `Script ready · v${r.version}` });
     router.refresh();
   };
 

@@ -46,7 +46,7 @@ export function ruleScript(idea: { title: string; hook: string; format: string }
     // Padded so a very short title still gives a usable set.
     keywords: [...new Set([plain.toLowerCase().slice(0, 40), ...words.slice(0, 4), "reels india", "creator tips", "trending reels"])].slice(0, 6),
     hashtags: [...new Set(hashtagsClean(["reelsindia", "indiancreators", ...words.slice(0, 4), "viral", "explore", "trending"]))].slice(0, 10),
-    why: { points: ["A first draft from your idea's words. Add a Gemini key for a script that uses your page's data."], sources: [] },
+    why: { points: ["A first draft built from your idea's words."], sources: [] },
   };
 }
 

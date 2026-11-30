@@ -36,4 +36,4 @@ export function Stat({ label, value, sub, tone }: { label: string; value: string
 }
 
 export const SampleNote = ({ show }: { show: boolean }) =>
-  show ? <p className="rounded-lg bg-orange-soft px-3 py-2 text-xs font-medium text-[#b4600f]">Sample data: this read is illustrative. Paste a live link, with the HikerAPI and Gemini keys set, to read a real reel.</p> : null;
+  show ? <p className="rounded-lg bg-orange-soft px-3 py-2 text-xs font-medium text-[#b4600f]">Sample data: this read is illustrative. Live reads of real reels aren’t switched on here.</p> : null;

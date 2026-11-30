@@ -97,7 +97,7 @@ describe("what a failed stage says", () => {
     expect(describeStageError("comments", notFound).detail).toBe("HTTP 404 · /v2/media/comments · Media not found");
   });
   it("uses the standard words for other failures", () => {
-    expect(describeStageError("comments", new ProviderError("OUT_OF_BALANCE", "x")).note).toMatch(/balance/i);
+    expect(describeStageError("comments", new ProviderError("OUT_OF_BALANCE", "x")).note).toMatch(/taking a break/i);
     expect(describeStageError("video", new ProviderError("TIMEOUT", "x")).note).toMatch(/too long/i);
     expect(describeStageError("video", new VideoUnavailableError("This video is too large to read here.")).note).toBe("This video is too large to read here.");
     expect(describeStageError("summary", new Error("boom")).note).toMatch(/Try again/);

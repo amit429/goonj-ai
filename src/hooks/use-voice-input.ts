@@ -62,7 +62,7 @@ export function voiceSupport(engine: SpeechEngine): { ok: boolean; reason?: stri
   if (typeof window === "undefined") return { ok: true };
   if (!navigator.mediaDevices?.getUserMedia) return { ok: false, reason: "This browser can't record audio." };
   if (engine === "browser" && !recognitionCtor()) {
-    return { ok: false, reason: "Voice needs Chrome or Edge when no Gemini key is set. You can type instead." };
+    return { ok: false, reason: "Voice works in Chrome or Edge here. You can type instead." };
   }
   return { ok: true };
 }

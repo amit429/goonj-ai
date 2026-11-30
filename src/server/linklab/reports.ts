@@ -48,8 +48,8 @@ export async function getReport(userId: string, id: string): Promise<ReportData 
 }
 
 /** One stage's state, written atomically so stages that run side by side can't overwrite each other. */
-export async function setStage(id: string, stage: Stage, state: StageState, note?: string, detail?: string) {
-  const patch = JSON.stringify({ [stage]: { state, at: Date.now(), ...(note ? { note } : {}), ...(detail ? { detail: detail.slice(0, 300) } : {}) } });
+export async function setStage(id: string, stage: Stage, state: StageState, note?: string, detail?: string, code?: string) {
+  const patch = JSON.stringify({ [stage]: { state, at: Date.now(), ...(note ? { note } : {}), ...(detail ? { detail: detail.slice(0, 300) } : {}), ...(code ? { code } : {}) } });
   await db.$executeRaw`UPDATE link_reports SET stages = stages || ${patch}::jsonb, updated_at = now() WHERE id = ${id}::uuid`;
 }
 

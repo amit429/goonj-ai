@@ -203,7 +203,7 @@ export async function editScriptByVoice(scriptId: string, instruction: string, s
   if (!user) return fail("Sign in again.");
   const said = z.string().trim().min(2).max(4000).safeParse(instruction);
   if (!said.success) return fail("Say what you want changed.");
-  if (!aiAvailable()) return fail("Changing the script by voice needs the Gemini key. You can still type into any line.");
+  if (!aiAvailable()) return fail("Changing the script by voice isn’t switched on here. You can still type into any line.");
   const loaded = await loadBody(user.id, z.string().uuid().parse(scriptId));
   if (!loaded) return fail("That script is gone.");
   const { script, body } = loaded;

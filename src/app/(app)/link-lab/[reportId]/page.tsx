@@ -8,6 +8,7 @@ import { REPORT_TABS, type ReportTab } from "@/lib/linklab/types";
 import { db } from "@/server/db";
 import { getReport } from "@/server/linklab/reports";
 import { env } from "@/server/env";
+import { sampleExampleLinks } from "@/server/instagram/sample-data";
 import { requireUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Link Lab report" };
@@ -36,5 +37,5 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/l
   if (!report) notFound();
   const raw = (await searchParams).tab;
   const tab = REPORT_TABS.find((t) => t === raw) ?? ("summary" as ReportTab);
-  return <ReportView initial={report} tab={tab} me={await loadMe(user.id)} diagnostics={env.DIAGNOSTICS_ENABLED} />;
+  return <ReportView initial={report} tab={tab} me={await loadMe(user.id)} diagnostics={env.DIAGNOSTICS_ENABLED} examples={sampleExampleLinks()} />;
 }

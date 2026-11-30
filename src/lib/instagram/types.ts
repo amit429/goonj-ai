@@ -103,6 +103,9 @@ export class ProviderError extends Error {
   }
 }
 
+/** Live lookups can't be used right now (paused or not switched on), but the bundled samples can. */
+export const isPausedCode = (code: string | undefined) => code === "UNAUTHORIZED" || code === "OUT_OF_BALANCE" || code === "UNAVAILABLE";
+
 /** Plain-language reason for a provider failure, safe to show users. */
 export function describeProviderError(code: ProviderErrorCode): string {
   switch (code) {
@@ -111,15 +114,14 @@ export function describeProviderError(code: ProviderErrorCode): string {
     case "PRIVATE":
       return "This account is private. Goonj can only read public accounts.";
     case "UNAUTHORIZED":
-      return "Live Instagram data is paused: the HikerAPI key was rejected.";
     case "OUT_OF_BALANCE":
-      return "Live Instagram data is paused: the HikerAPI balance is empty.";
+      return "Live Instagram lookups are taking a break right now. The sample reels and creators still work, and everything you've saved is safe.";
     case "RATE_LIMITED":
       return "Instagram data is busy right now. Try again in a few seconds.";
     case "TIMEOUT":
       return "Instagram took too long to answer. Try again.";
     case "UNAVAILABLE":
-      return "Live Instagram lookup isn't available on this server (HIKERAPI_KEY not set).";
+      return "Live Instagram lookups aren't switched on here. The sample reels and creators still work.";
     default:
       return "Something went wrong while reading Instagram. Try again.";
   }

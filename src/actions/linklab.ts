@@ -33,7 +33,7 @@ function sourceFor(link: Extract<ParsedLink, { ok: true }>): { source: "sample" 
   const sample = link.kind === "post" ? !!sampleFindPost(link.shortcode) : !!sampleProfile(link.username);
   if (sample) return { source: "sample" };
   if (providerForSource("hiker")) return { source: "hiker" };
-  return { error: "This server has no HIKERAPI_KEY, so only the bundled sample reels and creators work. Try one of the examples below." };
+  return { error: "Live Instagram lookups aren’t switched on here, so only the sample reels and creators work. Try one of the examples below." };
 }
 
 /** Starts a report for a pasted link. Same link, same user, within 6 hours: open the one already made (it costs nothing). */
@@ -326,7 +326,7 @@ export async function measureNextHook(): Promise<{ ok: true; done: boolean; meas
       if (!found) return fail("That sample reel isn't available.");
       read = { ...sampleVideoFor(found.post), by: "sample" as const, videoSeconds: found.post.durationS };
     } else {
-      if (!aiAvailable()) return fail("Reading your reels' videos needs the Gemini key.");
+      if (!aiAvailable()) return fail("Reading your reels' videos isn’t switched on here.");
       const provider = providerForSource("hiker");
       if (!provider?.getMediaByCode) return fail(describeProviderError("UNAVAILABLE"));
       const detail = await provider.getMediaByCode(next.shortcode);

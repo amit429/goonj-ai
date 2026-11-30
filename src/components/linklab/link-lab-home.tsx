@@ -98,7 +98,7 @@ export function LinkLabHome({ reports, examples, initialUrl, liveKey }: { report
             </button>
           ))}
         </div>
-        {!liveKey && <p className="mt-2 text-xs text-muted-foreground">With no HIKERAPI_KEY set, Link Lab reads these bundled sample reels. Add a key to read any public Instagram link.</p>}
+        {!liveKey && <p className="mt-2 text-xs text-muted-foreground">Live Instagram lookups aren&rsquo;t switched on here, so Link Lab reads these bundled sample reels.</p>}
       </section>
 
       {reports.length > 0 && (

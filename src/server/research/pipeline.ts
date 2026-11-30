@@ -1,4 +1,5 @@
 import "server-only";
+import { env } from "@/server/env";
 import { describeProviderError, ProviderError } from "@/lib/instagram/types";
 import { buildSections, mineSection } from "@/lib/research/sections";
 import { planCost } from "@/lib/research/plan";
@@ -83,7 +84,7 @@ async function stageNiche(row: Row, userId: string): Promise<string | undefined>
   const { scan } = await scanNiche({ provider, niche: plan.niche, exclude: new Set(mine ? [mine.username] : []) });
   const sections: Section[] = buildSections(scan, plan.niche.show, { min: plan.niche.minFollowers, max: plan.niche.maxFollowers });
   await patchBrief(row.id, { sections: asJson(sections) });
-  if (scan.creators.length === 0) return igSource === "sample" ? "The bundled sample data only has travel, food and fitness creators. Add a HikerAPI key to search any niche." : "Instagram search found no public creators of this size for this niche. Try a broader range or a different phrase.";
+  if (scan.creators.length === 0) return igSource === "sample" ? "Live niche search isn’t switched on here, so only the sample niches (travel, food and fitness) can be searched." : "Instagram search found no public creators of this size for this niche. Try a broader range or a different phrase.";
 }
 
 async function stageMine(row: Row, userId: string): Promise<string | undefined> {
@@ -136,7 +137,7 @@ export async function runResearchStage(userId: string, briefId: string, stage: R
     } catch (error) {
       console.error(`[research] ${stage} failed for ${briefId}`, error instanceof ProviderError ? `${error.code} ${error.meta.status ?? ""} ${error.meta.detail ?? ""}` : error);
       const { note, detail } = describeStageError(error);
-      await setStage(briefId, stage, "failed", note, detail);
+      await setStage(briefId, stage, "failed", note, env.DIAGNOSTICS_ENABLED ? detail : undefined);
       if (stage === "plan") await patchBrief(briefId, { status: "failed", error: note });
     }
   });

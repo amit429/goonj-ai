@@ -64,7 +64,7 @@ test.describe("Link Lab", () => {
     await box.fill("https://www.instagram.com/reel/C9xT2kQ_AbC/");
     await expect(page.getByText("Reel", { exact: true }).first()).toBeVisible();
     await page.getByRole("button", { name: "Analyse", exact: true }).click();
-    await expect(page.locator("p[role=alert]")).toContainText(/HIKERAPI_KEY|bundled sample/);
+    await expect(page.locator("p[role=alert]")).toContainText(/aren’t switched on|sample reels/);
   });
 
   test("analyse a sample reel: progress, short answer, every tab, actions, back and save", async ({ page }) => {
@@ -210,7 +210,7 @@ test.describe("Link Lab", () => {
 
       // A question with no Gemini key says so instead of guessing.
       await say(page, "ye reel itni kyun chali?");
-      await expect(page.getByRole("status").filter({ hasText: /Gemini key/ })).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole("status").filter({ hasText: /isn’t switched on here/ })).toBeVisible({ timeout: 30_000 });
     } finally {
       await cleanUp(page);
     }

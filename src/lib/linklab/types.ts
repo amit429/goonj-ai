@@ -16,6 +16,8 @@ export type StageInfo = {
   note?: string;
   /** The technical part (HTTP status and what the provider said), for Diagnostics */
   detail?: string;
+  /** Why it failed, as a code (UNAVAILABLE, OUT_OF_BALANCE…), so the screen can offer the right way out */
+  code?: string;
   /** When this state was set (ms), so a stage stuck "running" can be told from one in progress */
   at?: number;
 };

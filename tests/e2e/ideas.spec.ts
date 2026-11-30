@@ -108,7 +108,7 @@ async function journey(page: Page, word: string) {
 
   // 8. A voice edit without a key explains itself instead of failing silently.
   await say(page, "hook aur punchy karo");
-  await expect(page.getByRole("status").filter({ hasText: /Gemini key/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("status").filter({ hasText: /isn’t switched on here/ })).toBeVisible({ timeout: 30_000 });
 
   // 9. Save the hook, mark the script ready (which moves the idea to Ready).
   await page.getByRole("button", { name: "Save this hook" }).click();

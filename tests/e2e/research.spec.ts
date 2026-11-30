@@ -188,8 +188,8 @@ test.describe("Web research", () => {
       await cleanUp(page);
       await page.goto("/research");
       await say(page, "Best phone gimbal under budget for vlogging");
-      await expect(page.getByRole("status").or(page.getByText(/Web research needs the Gemini key/)).first()).toBeVisible({ timeout: 90_000 });
-      await expect(page.getByText(/Web research needs the Gemini key/).first()).toBeVisible();
+      await expect(page.getByRole("status").or(page.getByText(/Live web research isn’t switched on here/)).first()).toBeVisible({ timeout: 90_000 });
+      await expect(page.getByText(/Live web research isn’t switched on here/).first()).toBeVisible();
     } finally {
       await cleanUp(page);
     }

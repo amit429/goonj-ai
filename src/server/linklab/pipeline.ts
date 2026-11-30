@@ -2,6 +2,7 @@ import "server-only";
 import { featuresOf, HOOK_LABELS, hookTextOf, hookTypeOf, median, type HookType } from "@/lib/insights/features";
 import { bestPostingTime } from "@/lib/insights/presets";
 import { ProviderError } from "@/lib/instagram/types";
+import { env } from "@/server/env";
 import { describeStageError } from "@/lib/linklab/errors";
 import { compareWithMine, hookMixOf, postingWindowOf, reelMetrics, windowOf, type MyReel } from "@/lib/linklab/metrics";
 import type { CommentsRead, MediaSnap, OwnerSnap, ReportData, Stage, UsualSnap, VideoRead } from "@/lib/linklab/types";
@@ -105,7 +106,7 @@ async function stageVideo(row: Row): Promise<string | undefined> {
     if (!found) return "No sample video for this reel.";
     read = { ...sampleVideoFor(found.post), by: "sample", videoSeconds: found.post.durationS };
   } else {
-    if (!aiAvailable()) return "Reading the video needs the Gemini key (GEMINI_API_KEY).";
+    if (!aiAvailable()) return "Reading the video isn’t switched on here.";
     const url = (row.work as { videoUrl?: string | null } | null)?.videoUrl;
     if (!url) return "Instagram didn't give a video link for this reel.";
     read = await readVideo({ url, caption: media.caption, durationS: media.durationS });
@@ -195,8 +196,9 @@ export async function runStage(userId: string, reportId: string, stage: Stage): 
       await setStage(reportId, stage, message ? "skipped" : "done", message);
     } catch (error) {
       console.error(`[linklab] ${stage} failed for ${reportId}`, error instanceof ProviderError ? `${error.code} ${error.meta.status ?? ""} ${error.meta.detail ?? ""}` : error);
-      const { note, detail } = describeStageError(stage, error);
-      await setStage(reportId, stage, "failed", note, detail);
+      const { note, detail, code } = describeStageError(stage, error);
+      // The HTTP status and the provider's own words are for developers (Diagnostics), not for visitors.
+      await setStage(reportId, stage, "failed", note, env.DIAGNOSTICS_ENABLED ? detail : undefined, code);
       if (stage === "media") await patchReport(reportId, { status: "failed", error: note });
     }
   });

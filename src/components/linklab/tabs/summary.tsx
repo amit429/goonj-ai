@@ -22,7 +22,7 @@ function ShortAnswer({ report }: { report: ReportData }) {
       <p className="mt-2 text-[19px] leading-relaxed sm:text-[22px]">
         {parts.length === 2 ? <>{parts[0]}<span className="font-semibold text-lime">{s.highlight}</span>{parts[1]}</> : s.text}
       </p>
-      {s.by === "rules" && <p className="mt-3 text-xs text-white/50">Written from the numbers alone. Add a Gemini key for a fuller read.</p>}
+      {s.by === "rules" && <p className="mt-3 text-xs text-white/50">Written from the numbers alone.</p>}
     </section>
   );
 }

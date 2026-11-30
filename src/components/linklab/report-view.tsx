@@ -15,6 +15,7 @@ import { IST_DATE } from "@/components/linklab/tabs/shared";
 import { SummaryTab } from "@/components/linklab/tabs/summary";
 import { useRegisterVoiceTarget } from "@/components/voice/voice-target";
 import { formatCompact } from "@/lib/format";
+import { isPausedCode } from "@/lib/instagram/types";
 import { reelMetrics } from "@/lib/linklab/metrics";
 import { type PointId } from "@/lib/linklab/points";
 import { parseInstagramLink } from "@/lib/linklab/url";
@@ -57,7 +58,7 @@ function Thumb({ src }: { src: string }) {
   return <img src={src} alt="" referrerPolicy="no-referrer" className="absolute inset-0 size-full object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />;
 }
 
-function Progress({ report }: { report: ReportData }) {
+function Progress({ report, diagnostics }: { report: ReportData; diagnostics: boolean }) {
   const order: Stage[] = ["media", "owner", "comments", "video", "compare", "summary"];
   const done = order.filter((s) => ["done", "skipped", "failed"].includes(report.stages[s]?.state ?? "")).length;
   return (
@@ -72,7 +73,7 @@ function Progress({ report }: { report: ReportData }) {
               <span className={cn("mt-0.5 grid size-5 shrink-0 place-items-center rounded-full", st === "done" ? "bg-lime text-ink" : st === "running" ? "bg-violet-soft text-violet" : st === "failed" ? "bg-destructive-soft text-destructive" : "bg-muted text-muted-foreground")}>
                 {st === "done" ? <Check className="size-3" strokeWidth={3} /> : st === "running" ? <Loader2 className="size-3 animate-spin" /> : st === "skipped" ? <Minus className="size-3" /> : st === "failed" ? <X className="size-3" /> : <Circle className="size-2" />}
               </span>
-              <span><span className={cn("font-medium", st === "pending" ? "text-muted-foreground" : "text-ink")}>{STEP_LABELS[s](report)}</span>{report.stages[s]?.note && st !== "done" && <span className="block text-xs text-muted-foreground">{report.stages[s]!.note}</span>}{st === "failed" && <Link href={`/diagnostics?report=${report.id}`} className="text-xs font-semibold text-violet hover:underline">See the call</Link>}</span>
+              <span><span className={cn("font-medium", st === "pending" ? "text-muted-foreground" : "text-ink")}>{STEP_LABELS[s](report)}</span>{report.stages[s]?.note && st !== "done" && <span className="block text-xs text-muted-foreground">{report.stages[s]!.note}</span>}{st === "failed" && diagnostics && <Link href={`/diagnostics?report=${report.id}`} className="text-xs font-semibold text-violet hover:underline">See the call</Link>}</span>
             </li>
           );
         })}
@@ -81,7 +82,9 @@ function Progress({ report }: { report: ReportData }) {
   );
 }
 
-export function ReportView({ initial, tab, me, diagnostics = false }: { initial: ReportData; tab: ReportTab; me: Me | null; diagnostics?: boolean }) {
+type Example = { url: string; owner: string; title: string; views: number };
+
+export function ReportView({ initial, tab, me, diagnostics = false, examples = [] }: { initial: ReportData; tab: ReportTab; me: Me | null; diagnostics?: boolean; examples?: Example[] }) {
   const router = useRouter();
   const [report, setReport] = useState(initial);
   const [url, setUrl] = useState(initial.url);
@@ -142,6 +145,12 @@ export function ReportView({ initial, tab, me, diagnostics = false }: { initial:
   const link = parseInstagramLink(url);
   const sameLink = link.ok && link.canonical === report.url;
   const changed = points.join() !== report.points.join() || questions.join() !== report.questions.join();
+  const analyseSample = async (target: string) => {
+    setBarBusy(true);
+    const r = await startReport(target, [], []);
+    if (!r.ok) { setBarBusy(false); return toast.error(r.error); }
+    router.push(`/link-lab/${r.id}`);
+  };
   const analyse = async () => {
     setBarBusy(true);
     setBarError(null);
@@ -262,7 +271,20 @@ export function ReportView({ initial, tab, me, diagnostics = false }: { initial:
         <section role="alert" className="surface mt-4 p-6 text-center">
           <h2 className="text-lg font-bold text-ink">Couldn’t read this link</h2>
           <p className="mx-auto mt-1 max-w-lg text-muted-foreground">{report.error ?? "Something went wrong."}</p>
-          <Link href="/link-lab" className="mt-4 inline-block rounded-xl bg-ink px-5 py-2.5 text-sm font-semibold text-white">Try another link</Link>
+          {isPausedCode(report.stages.media?.code) && examples.length > 0 && (
+            <div className="mx-auto mt-5 max-w-2xl text-left">
+              <p className="text-sm font-semibold text-ink">Try a sample reel instead</p>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {examples.slice(0, 4).map((e) => (
+                  <button key={e.url} onClick={() => void analyseSample(e.url)} disabled={barBusy} className="rounded-xl border border-border bg-white p-3 text-left hover:border-ink disabled:opacity-60">
+                    <p className="line-clamp-2 text-sm font-medium text-ink">{e.title}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">@{e.owner} · {formatCompact(e.views)} views</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <Link href="/link-lab" className={cn("mt-4 inline-block rounded-xl px-5 py-2.5 text-sm font-semibold", isPausedCode(report.stages.media?.code) ? "border border-border text-ink hover:border-ink" : "bg-ink text-white")}>Try another link</Link>
         </section>
       ) : (
         <div className="mt-4 grid gap-4 lg:grid-cols-[272px_1fr]">
@@ -304,7 +326,7 @@ export function ReportView({ initial, tab, me, diagnostics = false }: { initial:
               ))}
             </nav>
             <div key={tab} className="mt-3 animate-in fade-in slide-in-from-bottom-2 duration-300">
-              {!ready ? <Progress report={report} /> : tab === "summary" ? <SummaryTab report={report} /> : tab === "metrics" ? <MetricsTab report={report} /> : tab === "comments" ? <CommentsTab report={report} onIdeas={() => void makeIdeas()} ideasBusy={busy === "ideas"} onMore={(n) => void moreComments(n)} moreBusy={busy === "more"} /> : tab === "hook" ? <HookTab report={report} styleHooks={styleHooks} onStyle={() => void makeStyle()} styleBusy={busy === "style"} onScript={() => void makeScript()} scriptBusy={busy === "script"} /> : <CompareTab report={report} me={me} onMeasure={() => void measureHooks()} measure={measure} onIdeas={() => void makeIdeas()} ideasBusy={busy === "ideas"} />}
+              {!ready ? <Progress report={report} diagnostics={diagnostics} /> : tab === "summary" ? <SummaryTab report={report} /> : tab === "metrics" ? <MetricsTab report={report} /> : tab === "comments" ? <CommentsTab report={report} onIdeas={() => void makeIdeas()} ideasBusy={busy === "ideas"} onMore={(n) => void moreComments(n)} moreBusy={busy === "more"} /> : tab === "hook" ? <HookTab report={report} styleHooks={styleHooks} onStyle={() => void makeStyle()} styleBusy={busy === "style"} onScript={() => void makeScript()} scriptBusy={busy === "script"} /> : <CompareTab report={report} me={me} onMeasure={() => void measureHooks()} measure={measure} onIdeas={() => void makeIdeas()} ideasBusy={busy === "ideas"} />}
             </div>
           </div>
         </div>

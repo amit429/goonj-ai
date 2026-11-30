@@ -47,7 +47,7 @@ export async function researchWeb(plan: Plan, ctx: { followers: number | null; n
   if (capabilities.research !== "grounded") {
     const sample = sampleWeb(plan.web?.query ?? plan.title);
     if (sample) return sample;
-    throw new Error(capabilities.research === "off" ? "Web research is turned off (RESEARCH_ENABLED=false)." : "Web research needs the Gemini key, and there's no bundled sample for this question.");
+    throw new Error(capabilities.research === "off" ? "Web research is turned off here." : "Live web research isn’t switched on here, and there’s no sample for this question.");
   }
   const today = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date());
   const about = [ctx.followers ? `The creator has about ${ctx.followers.toLocaleString("en-IN")} followers` : null, ctx.niches.length ? `and makes ${ctx.niches.join(", ")} content` : null].filter(Boolean).join(" ");
