@@ -104,6 +104,12 @@ export function ReportView({ initial, tab, me, diagnostics = false }: { initial:
     started.current = true;
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
     const step = async (s: Stage) => {
+      // Show the step as running the moment it starts. Waiting for a server reply to say so leaves it looking
+      // idle while it works, because the replies of the steps running beside it arrive first.
+      setReport((prev) => {
+        const cur = prev.stages[s];
+        return !cur || cur.state === "pending" ? { ...prev, stages: { ...prev.stages, [s]: { state: "running", at: Date.now() } } } : prev;
+      });
       // A step another tab (or a reload) is already running is waited for, not started twice.
       for (let tries = 0; tries < 70; tries++) {
         let r: Awaited<ReturnType<typeof runReportStage>> | null = null;
