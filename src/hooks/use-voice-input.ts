@@ -70,6 +70,7 @@ export function voiceSupport(engine: SpeechEngine): { ok: boolean; reason?: stri
 export function useVoiceInput({ engine, lang: langOption, dictionary, maxSeconds = 600, onTranscript }: Options) {
   // The language they chose (Settings, the voice bar or the account menu) sets what the browser listens for.
   const language = useOptionalLanguage()?.language;
+  const languageId = language?.id;
   const lang = langOption ?? language?.locale ?? "hi-IN";
   const [state, setState] = useState<VoiceState>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -123,14 +124,14 @@ export function useVoiceInput({ engine, lang: langOption, dictionary, maxSeconds
         raw,
         clean,
         lang: lang,
-        mixed: lang === "hi-IN" && language?.id !== "hindi",
+        mixed: languageId ? languageId === "hinglish" : lang === "hi-IN",
         fillersRemoved,
         corrections,
         engine: "browser",
         durationS,
       });
     },
-    [lang, language?.id, liveText],
+    [lang, languageId, liveText],
   );
 
   const upload = useCallback(
@@ -275,10 +276,21 @@ export function useVoiceInput({ engine, lang: langOption, dictionary, maxSeconds
   }, [engine, lang, maxSeconds, teardown, upload, finishWithBrowserText]);
 
   const stop = useCallback(() => {
-    // Give the recogniser a beat to flush its last words.
-    recognitionRef.current?.stop();
-    setTimeout(() => recorderRef.current?.state === "recording" && recorderRef.current.stop(), 250);
-  }, []);
+    const rec = recognitionRef.current;
+    const stopRecorder = () => recorderRef.current?.state === "recording" && recorderRef.current.stop();
+    if (engine === "browser" && rec) {
+      // The words are the recogniser's, and it sends its last ones after you let go: wait for it to finish (at most 2 s).
+      let done = false;
+      const go = () => { if (!done) { done = true; stopRecorder(); } };
+      rec.onend = go;
+      setTimeout(go, 2000);
+      rec.stop();
+      return;
+    }
+    // With Gemini the audio is what counts; the recogniser only shows live words.
+    rec?.stop();
+    setTimeout(stopRecorder, 250);
+  }, [engine]);
 
   const cancel = useCallback(() => {
     cancelledRef.current = true;

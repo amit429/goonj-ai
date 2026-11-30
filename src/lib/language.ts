@@ -12,7 +12,8 @@ export type Language = {
 };
 
 export const LANGUAGES: Language[] = [
-  { id: "hinglish", label: "Hinglish", native: "Hindi + English", locale: "hi-IN", write: "natural Hinglish: Hindi and English mixed the way creators talk, in Roman script (no Devanagari)" },
+  // Chrome has no Hinglish recogniser. Indian English writes Hinglish in Roman script; Hindi would turn every English word into Devanagari.
+  { id: "hinglish", label: "Hinglish", native: "Hindi + English", locale: "en-IN", write: "natural Hinglish: Hindi and English mixed the way creators talk, in Roman script (no Devanagari)" },
   { id: "english", label: "English", native: "English", locale: "en-IN", write: "English (Indian English is fine)" },
   { id: "hindi", label: "Hindi", native: "हिन्दी", locale: "hi-IN", write: "Hindi in Devanagari script" },
   { id: "marathi", label: "Marathi", native: "मराठी", locale: "mr-IN", write: "Marathi in Devanagari script" },

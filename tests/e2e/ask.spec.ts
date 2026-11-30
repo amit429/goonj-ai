@@ -57,8 +57,9 @@ test.describe("Ask on a phone", () => {
   test("a brain dump is a checklist: keep or discard each item, then save once", async ({ page }) => {
     await openAsk(page);
     await page.goto("/ask?tab=dump");
-    await page.getByRole("region", { name: "Recent" }).getByRole("link").first().click();
-    await expect(page.getByRole("link", { name: "Back to Brain dumps" })).toBeVisible();
+    // Its own dump: the demo account's newest one may already be saved. The teardown removes it.
+    await say(page, "Okay random thoughts for December. Agle mahine budget travel pe focus karna hai. Goa under 5K wala idea ek series bana sakte hain. Har Monday Wednesday Friday raat 8:30 pe reel post karunga. Zostel ko reply karna hai is hafte.");
+    await expect(page.getByRole("link", { name: "Back to Brain dumps" })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("cleaned up")).toBeVisible();
     const items = page.locator("[data-dump-row]");
     await expect(items.first()).toBeVisible();
