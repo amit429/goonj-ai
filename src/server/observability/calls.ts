@@ -9,21 +9,24 @@ import { db } from "../db";
  * be answered from the app instead of guessed. Writing it must never break
  * the call it describes: every failure here is swallowed.
  */
-export type CallContext = { userId?: string; reportId?: string; stage?: string };
+export type CallContext = { userId?: string; reportId?: string; stage?: string; lang?: string };
 const store = new AsyncLocalStorage<CallContext>();
 
 /** Everything recorded inside `fn` is tagged with this context (merged with any outer one). */
 export const withCallContext = <T>(ctx: CallContext, fn: () => Promise<T>): Promise<T> => store.run({ ...store.getStore(), ...ctx }, fn);
 
 /** Tags the rest of this request with the signed-in user. Best effort: a missing tag only means an untagged row. */
-export function tagUser(userId: string) {
+export function tagUser(userId: string, lang?: string) {
   try {
-    store.enterWith({ ...store.getStore(), userId });
+    store.enterWith({ ...store.getStore(), userId, ...(lang ? { lang } : {}) });
   } catch {
     /* not inside an async context */
   }
 }
 
+
+/** The signed-in user's language for this request, if known. */
+export const currentLanguage = () => store.getStore()?.lang;
 
 /** Replaced in tests to see what would be written. */
 export type CallSink = (row: CallRecord & CallContext) => Promise<void> | void;

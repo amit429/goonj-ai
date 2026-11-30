@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   try {
     const transcript = await transcribeAudio(
       { base64: Buffer.from(await audio.arrayBuffer()).toString("base64"), mimeType, durationS },
-      { dictionary, langHint: user.preferredLang },
+      { dictionary, language: user.preferredLang },
     );
     return NextResponse.json({ transcript, latencyMs: Date.now() - started });
   } catch (error) {

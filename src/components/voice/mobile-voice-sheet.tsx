@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useAsk } from "@/components/ask/ask-provider";
 import { START_VOICE_EVENT, useVoiceTarget } from "@/components/voice/voice-target";
 import { Waveform } from "@/components/voice/voice-button";
+import { LanguageChip } from "@/components/language/language-picker";
 import { useVoiceInput, type SpeechEngine } from "@/hooks/use-voice-input";
 import { highlight, pickups, type Pickup } from "@/lib/voice/pickups";
 import { languageLabel, type Transcript } from "@/lib/voice/transcript";
@@ -115,9 +116,9 @@ export function MobileVoiceSheet({ engine, dictionary }: { engine: SpeechEngine;
           </header>
 
           <div className="mt-8 flex min-h-0 flex-1 flex-col overflow-y-auto">
-            <p className="flex items-center gap-2 text-sm text-white/60" aria-live="polite">
+            <div className="flex items-center justify-between gap-2"><p className="flex items-center gap-2 text-sm text-white/60" aria-live="polite">
               {recording ? <><span className="size-2.5 animate-pulse rounded-full bg-red-500" />Listening<span className="font-mono tabular-nums">· {fmt(voice.elapsed)}</span></> : working ? <><Loader2 className="size-4 animate-spin text-lime" />Cleaning up what you said…</> : typing ? "Type it" : "Getting the mic ready…"}
-            </p>
+            </p>{!recording && !working && <LanguageChip dark side="bottom" contentClassName="z-[90]" />}</div>
             {typing ? (
               <textarea
                 autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} rows={6} aria-label="What do you want to say?"

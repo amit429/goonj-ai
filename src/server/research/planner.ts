@@ -25,6 +25,7 @@ export async function makePlan(text: string, ctx: PlanContext & { contextNote?: 
       system: SYSTEM(today),
       prompt: `The creator's niches: ${ctx.niches.join(", ") || "not set"}. Followers: ${ctx.followers ?? "unknown"}.${ctx.contextNote ? `\nThey were just looking at: ${ctx.contextNote}` : ""}\n\nThey said: "${text.replace(/"/g, "'").slice(0, 1500)}"`,
       timeoutMs: 25_000,
+      language: false,
     });
     return normalisePlan(raw, rules);
   } catch (error) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useOptionalLanguage } from "@/components/language/language-provider";
 import { cleanTranscript } from "@/lib/voice/clean";
 import type { Transcript } from "@/lib/voice/transcript";
 
@@ -18,7 +19,7 @@ export type SpeechEngine = "gemini" | "browser";
 
 type Options = {
   engine: SpeechEngine;
-  /** Recognition language for the live preview / no-key path. Hindi handles Hinglish best. */
+  /** Recognition language for the live preview and the browser-only path. Defaults to the user's chosen language. */
   lang?: string;
   dictionary?: string[];
   maxSeconds?: number;
@@ -66,7 +67,10 @@ export function voiceSupport(engine: SpeechEngine): { ok: boolean; reason?: stri
   return { ok: true };
 }
 
-export function useVoiceInput({ engine, lang = "hi-IN", dictionary, maxSeconds = 600, onTranscript }: Options) {
+export function useVoiceInput({ engine, lang: langOption, dictionary, maxSeconds = 600, onTranscript }: Options) {
+  // The language they chose (Settings, the voice bar or the account menu) sets what the browser listens for.
+  const language = useOptionalLanguage()?.language;
+  const lang = langOption ?? language?.locale ?? "hi-IN";
   const [state, setState] = useState<VoiceState>("idle");
   const [error, setError] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
@@ -119,14 +123,14 @@ export function useVoiceInput({ engine, lang = "hi-IN", dictionary, maxSeconds =
         raw,
         clean,
         lang: lang,
-        mixed: lang === "hi-IN",
+        mixed: lang === "hi-IN" && language?.id !== "hindi",
         fillersRemoved,
         corrections,
         engine: "browser",
         durationS,
       });
     },
-    [lang, liveText],
+    [lang, language?.id, liveText],
   );
 
   const upload = useCallback(

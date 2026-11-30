@@ -5,6 +5,7 @@ import { Keyboard, Loader2, Mic, Square, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAsk } from "@/components/ask/ask-provider";
 import { START_VOICE_EVENT, useVoiceTarget } from "@/components/voice/voice-target";
+import { LanguageChip } from "@/components/language/language-picker";
 import { Waveform } from "@/components/voice/voice-button";
 import { useVoiceInput, type SpeechEngine } from "@/hooks/use-voice-input";
 import { languageLabel, type Transcript } from "@/lib/voice/transcript";
@@ -90,8 +91,6 @@ export function VoiceBar({ engine, dictionary }: { engine: SpeechEngine; diction
     return () => window.removeEventListener(START_VOICE_EVENT, go);
   }, [voice, busy, draft]);
 
-  const hint = engine === "gemini" ? "Auto · Hinglish" : "Browser speech · Hindi";
-
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-20 z-40 hidden justify-center px-4 lg:bottom-6 lg:left-[276px] lg:flex print:hidden">
       <div className="pointer-events-auto flex w-full max-w-[680px] flex-col items-stretch gap-3">
@@ -136,7 +135,7 @@ export function VoiceBar({ engine, dictionary }: { engine: SpeechEngine; diction
               {busy ? (page?.busyText ?? "Goonj is answering…") : <>{page?.placeholder ?? "Ask this page anything"} — hold <kbd className="kbd">Space</kbd> or tap the mic</>}
             </p>
           )}
-          {!recording && !working && !typing && <span className="hidden text-xs text-white/60 sm:block">{hint}</span>}
+          {!recording && !working && !typing && <LanguageChip dark className="hidden sm:inline-flex" />}
           {!recording && !typing && (
             <button onClick={() => { setTyping(true); setDraft(null); setText(""); }} aria-label="Type instead" className="grid size-10 place-items-center rounded-full border border-white/25 text-white hover:bg-white/10"><Keyboard className="size-4" /></button>
           )}

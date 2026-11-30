@@ -2,6 +2,7 @@ import { AskProvider } from "@/components/ask/ask-provider";
 import { VoiceTargetProvider } from "@/components/voice/voice-target";
 import { VoiceBar } from "@/components/voice/voice-bar";
 import { MobileVoiceSheet } from "@/components/voice/mobile-voice-sheet";
+import { LanguageProvider } from "@/components/language/language-provider";
 import { ShellProvider } from "@/components/shell/shell-context";
 import { MobileHeader, MobileTabs } from "@/components/shell/mobile-nav";
 import { MotionProvider } from "@/components/motion/motion-provider";
@@ -27,6 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <MotionProvider>
+    <LanguageProvider initial={user.preferredLang}>
     <ShellProvider value={{ user: shellUser, diagnostics: env.DIAGNOSTICS_ENABLED }}>
     <AskProvider>
     <VoiceTargetProvider>
@@ -44,6 +46,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     </VoiceTargetProvider>
     </AskProvider>
     </ShellProvider>
+    </LanguageProvider>
     </MotionProvider>
   );
 }

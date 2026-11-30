@@ -1,7 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
-import { ChevronsUpDown, Loader2, LogOut } from "lucide-react";
+import { ChevronsUpDown, Languages, Loader2, LogOut } from "lucide-react";
 import { signOutAction } from "@/actions/auth";
 import {
   DropdownMenu,
@@ -9,8 +9,13 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { LanguageItems } from "@/components/language/language-picker";
+import { useLanguage } from "@/components/language/language-provider";
 import { initialsOf } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +42,7 @@ export function Avatar({ name, className }: { name: string; className?: string }
 /** Profile card at the top of the sidebar; opens the account menu. */
 export function UserMenu({ user, compact = false }: { user: ShellUser; compact?: boolean }) {
   const [signingOut, startSignOut] = useTransition();
+  const { language } = useLanguage();
 
   return (
     <DropdownMenu>
@@ -65,6 +71,18 @@ export function UserMenu({ user, compact = false }: { user: ShellUser; compact?:
           <span className="block text-sm font-semibold">{user.name}</span>
           <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
         </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>
+            <Languages />
+            <span className="flex-1">Language</span>
+            <span className="text-xs text-muted-foreground">{language.label}</span>
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className="max-h-[60vh] w-60 overflow-y-auto">
+            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Goonj listens, cleans up and answers in this language</DropdownMenuLabel>
+            <LanguageItems />
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           disabled={signingOut}

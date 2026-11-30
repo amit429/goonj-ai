@@ -31,6 +31,7 @@ export async function handleFromSpeech(text: string): Promise<string | null> {
         schema: z.object({ handle: z.string().nullable() }),
         system: `${SYSTEM}\nExtract the Instagram username the speaker means. Spoken "dot" means ".", "underscore" means "_"; remove spaces; lowercase. null if there is none.`,
         prompt: `Speech: "${text}"`,
+        language: false,
       });
       const parsed = handle ? parseHandle(handle) : null;
       if (parsed?.ok) return parsed.username;

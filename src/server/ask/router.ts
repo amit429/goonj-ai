@@ -40,7 +40,7 @@ export async function planAsk(text: string, ctx: RouterContext): Promise<{ plan:
       `Previous query: ${ctx.previousQuery ? JSON.stringify(ctx.previousQuery) : "none"}`,
       `They said: "${text.replace(/"/g, "'")}"`,
     ].join("\n");
-    const modelPlan = await generateJson({ tier: "fast", schema: modelPlanSchema, system: SYSTEM, prompt, timeoutMs: 12_000 });
+    const modelPlan = await generateJson({ tier: "fast", schema: modelPlanSchema, system: SYSTEM, prompt, timeoutMs: 12_000, language: false });
     const plan = toPlan(modelPlan);
 
     // A query must still be valid after the model; anything odd goes to rules.

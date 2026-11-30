@@ -3,7 +3,8 @@ import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 import { capabilities } from "../capabilities";
 import { env } from "../env";
-import { recordCall } from "../observability/calls";
+import { languageRule } from "@/lib/language";
+import { currentLanguage, recordCall } from "../observability/calls";
 
 /**
  * Gemini behind one small interface. Two tiers:
@@ -66,6 +67,14 @@ export type JsonRequest<S extends z.ZodType> = {
   /** Optional inline media, e.g. an audio clip. */
   media?: { mimeType: string; base64: string };
   timeoutMs?: number;
+  /** Set false for calls whose output is only structure (routing, planning): no language rule is added. */
+  language?: false;
+};
+
+/** The signed-in user's chosen language is added to what the model is told, so every answer comes back in it. */
+const withLanguage = (system: string, off?: false) => {
+  const lang = off === false ? undefined : currentLanguage();
+  return lang ? `${system}\n\n${languageRule(lang)}` : system;
 };
 
 export async function generateJson<S extends z.ZodType>(req: JsonRequest<S>): Promise<z.infer<S>> {
@@ -83,7 +92,7 @@ export async function generateJson<S extends z.ZodType>(req: JsonRequest<S>): Pr
       model,
       contents: [{ role: "user", parts }],
       config: {
-        systemInstruction: req.system,
+        systemInstruction: withLanguage(req.system, req.language),
         responseMimeType: "application/json",
         responseJsonSchema: toGeminiSchema(req.schema),
         ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
@@ -140,7 +149,7 @@ export async function generateGrounded(req: { system: string; prompt: string; ti
     response = await gemini().models.generateContent({
       model,
       contents: [{ role: "user", parts: [{ text: req.prompt }] }],
-      config: { systemInstruction: req.system, tools: [{ googleSearch: {} }], temperature: 0.2, abortSignal: AbortSignal.timeout(req.timeoutMs ?? 90_000) },
+      config: { systemInstruction: withLanguage(req.system), tools: [{ googleSearch: {} }], temperature: 0.2, abortSignal: AbortSignal.timeout(req.timeoutMs ?? 90_000) },
     });
   } catch (error) {
     const e = error as { status?: number; name?: string; message?: string };
