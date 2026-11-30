@@ -8,12 +8,14 @@ import { IDEA_STATUSES, type IdeaStatus, STATUS_LABELS } from "@/lib/ideas/types
  * and use the UI kit's empty states, telling the user what to say to fill them.
  */
 
+/** A suggestion for something that isn't built yet: shown, but not pressable. */
 function Hint({ children }: { children: React.ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-lg bg-lime px-3 py-1.5 text-sm font-semibold text-ink">
+    <button type="button" disabled aria-disabled="true" className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg bg-muted px-3 py-1.5 text-sm font-semibold text-muted-foreground">
       <Mic className="size-3.5" />
       {children}
-    </span>
+      <span className="rounded-md bg-white px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground ring-1 ring-border">Coming soon</span>
+    </button>
   );
 }
 
