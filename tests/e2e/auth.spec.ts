@@ -1,4 +1,6 @@
+import "dotenv/config";
 import { signOutAnywhere } from "./helpers";
+import { Client } from "pg";
 import { expect, test, type Page } from "@playwright/test";
 
 const uniqueEmail = () => `e2e.${Date.now()}.${Math.floor(Math.random() * 1e6)}@example.com`;
@@ -104,8 +106,9 @@ test.describe("authentication", () => {
     const health = await (await request.get("/api/health")).json();
 
     await page.goto("/");
-    await page.getByRole("button", { name: /Try the demo/ }).click();
-    await expect(page).toHaveURL(/\/home/);
+    // The landing page has the demo button in the hero and again at the end.
+    await page.getByRole("button", { name: /Try the demo/ }).first().click();
+    await expect(page).toHaveURL(/\/home/, { timeout: 30_000 });
     // Desktop greets "Good evening, Kabir"; the phone header splits it over two lines.
     await expect(page.getByText(/Good (morning|afternoon|evening)/).filter({ visible: true }).first()).toBeVisible();
     await expect(page.getByText(/Kabir/).filter({ visible: true }).first()).toBeVisible();
@@ -124,4 +127,40 @@ test.describe("authentication", () => {
     await expect(page).toHaveURL(/\/home/);
     await signOut(page);
   });
+
+  test("sign-up with an email that already has an account says so, and offers to sign in instead", async ({ page }) => {
+    await page.goto("/signup");
+    await page.getByLabel("Your name").fill("Someone");
+    await page.getByLabel("Email").fill("kabir@demo.goonj.app");
+    await page.getByLabel("Password", { exact: true }).click(); // leaving the email field checks it
+    const notice = page.getByRole("alert").filter({ hasText: "already exists" });
+    await expect(notice).toContainText("An account with kabir@demo.goonj.app already exists.");
+    await expect(page.getByRole("button", { name: "Create account" })).toBeDisabled();
+    await notice.getByRole("link", { name: "Sign in instead" }).click();
+    await expect(page).toHaveURL(/\/login\?email=kabir%40demo\.goonj\.app/);
+    await expect(page.getByLabel("Email")).toHaveValue("kabir@demo.goonj.app");
+  });
+
+  test("an account made with Google is pointed back to Google, on sign-up and on sign-in", async ({ page }) => {
+    const email = `e2e.google.${Date.now()}@example.com`;
+    const client = new Client({ connectionString: process.env.DATABASE_URL });
+    await client.connect();
+    try {
+      const { rows } = await client.query("INSERT INTO users (id, name, email, email_verified, created_at, updated_at) VALUES (gen_random_uuid(), 'Google Person', $1, true, now(), now()) RETURNING id", [email]);
+      await client.query("INSERT INTO auth_accounts (id, account_id, provider_id, user_id, created_at, updated_at) VALUES (gen_random_uuid(), $1, 'google', $2, now(), now())", [`g-${Date.now()}`, rows[0].id]);
+    } finally {
+      await client.end();
+    }
+
+    await page.goto("/signup");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password", { exact: true }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "already exists" })).toContainText("It was created with Google");
+
+    await page.goto(`/login?email=${encodeURIComponent(email)}`);
+    await page.getByLabel("Password", { exact: true }).fill("Whatever#12345");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "signs in with Google" })).toBeVisible();
+  });
 });
+

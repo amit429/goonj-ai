@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { isAPIError } from "better-auth/api";
 import { z } from "zod";
 import { auth } from "@/server/auth";
+import { existingAccount } from "@/server/auth-lookup";
 import { env } from "@/server/env";
 import { DEMO_ACCOUNT } from "@/lib/demo";
 import { safeNextPath } from "@/lib/navigation";
@@ -46,6 +47,12 @@ export async function signUpAction(_prev: FormState, formData: FormData): Promis
     name: String(formData.get("name") ?? ""),
     email: String(formData.get("email") ?? ""),
   };
+  // An email that already has an account (by password or by Google) is told so, with a way to sign in.
+  const existing = values.email.trim() ? await existingAccount(values.email) : null;
+  if (existing) {
+    return { ok: false, existing, values, fieldErrors: { email: "An account with this email already exists." } };
+  }
+
   const parsed = signUpSchema.safeParse({ ...values, password: formData.get("password") });
   if (!parsed.success) {
     return { ok: false, fieldErrors: fieldErrorsOf(parsed.error), values };
@@ -54,6 +61,9 @@ export async function signUpAction(_prev: FormState, formData: FormData): Promis
   try {
     await auth.api.signUpEmail({ body: parsed.data, headers: await headers() });
   } catch (error) {
+    // Two sign-ups racing for one email: the second one lands here.
+    const raced = await existingAccount(parsed.data.email);
+    if (raced) return { ok: false, existing: raced, values, fieldErrors: { email: "An account with this email already exists." } };
     return { ok: false, message: messageForAuthError(error), values };
   }
 
@@ -70,6 +80,11 @@ export async function signInAction(_prev: FormState, formData: FormData): Promis
   try {
     await auth.api.signInEmail({ body: parsed.data, headers: await headers() });
   } catch (error) {
+    // An account made with Google has no password: say so, instead of "don't match".
+    const existing = await existingAccount(parsed.data.email);
+    if (existing && existing.google && !existing.password) {
+      return { ok: false, existing, values, message: "This email signs in with Google. Use “Continue with Google” instead." };
+    }
     return { ok: false, message: messageForAuthError(error), values };
   }
 
@@ -104,3 +119,11 @@ export async function signOutAction() {
   await auth.api.signOut({ headers: await headers() });
   redirect("/login");
 }
+
+/** While typing on the sign-up form: does this email already have an account, and how does it sign in? */
+export async function checkEmailAction(email: string): Promise<FormState["existing"] | null> {
+  const parsed = z.string().trim().email().max(254).safeParse(email);
+  if (!parsed.success) return null;
+  return existingAccount(parsed.data);
+}
+

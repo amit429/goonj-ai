@@ -34,6 +34,8 @@ export type SignInInput = z.infer<typeof signInSchema>;
 export type FormState = {
   ok: boolean;
   message?: string;
+  /** Set when the email already has an account: how it signs in, so the form can point there. */
+  existing?: { email: string; google: boolean; password: boolean };
   fieldErrors?: Partial<Record<string, string>>;
   values?: Record<string, string>;
 };

@@ -22,7 +22,7 @@ export default async function SignUpPage({ searchParams }: PageProps<"/signup">)
 
       <SocialSignIn googleEnabled={capabilities.auth.google} next={nextPath} />
       <Divider label="or with email" />
-      <SignUpForm next={nextPath} />
+      <SignUpForm next={nextPath} googleEnabled={capabilities.auth.google} />
 
       {capabilities.auth.demo && (
         <>

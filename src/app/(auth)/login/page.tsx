@@ -10,7 +10,7 @@ import { capabilities } from "@/server/capabilities";
 export const metadata: Metadata = { title: "Sign in" };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  const { next } = await searchParams;
+  const { next, email } = await searchParams;
   const nextPath = safeNextPath(next);
 
   return (
@@ -29,7 +29,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
 
       <SocialSignIn googleEnabled={capabilities.auth.google} next={nextPath} />
       <Divider label="or with email" />
-      <SignInForm next={nextPath} />
+      <SignInForm next={nextPath} email={typeof email === "string" ? email.slice(0, 254) : ""} googleEnabled={capabilities.auth.google} />
 
       <p className="text-sm text-ink">
         New to Goonj?{" "}

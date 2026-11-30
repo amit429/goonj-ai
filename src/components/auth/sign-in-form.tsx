@@ -6,9 +6,10 @@ import { signInAction } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
 import { initialFormState } from "@/lib/validation/auth";
 import { FormField } from "./form-field";
+import { ExistingAccountNotice } from "./existing-account";
 import { PasswordField } from "./password-field";
 
-export function SignInForm({ next }: { next: string }) {
+export function SignInForm({ next, email = "", googleEnabled = false }: { next: string; email?: string; googleEnabled?: boolean }) {
   const [state, action, pending] = useActionState(signInAction, initialFormState);
   const errors = state.fieldErrors ?? {};
 
@@ -22,13 +23,15 @@ export function SignInForm({ next }: { next: string }) {
         autoComplete="email"
         inputMode="email"
         placeholder="kabir@gmail.com"
-        defaultValue={state.values?.email}
+        defaultValue={state.values?.email ?? email}
         error={errors.email}
         required
       />
       <PasswordField mode="login" autoComplete="current-password" error={errors.password} />
 
-      {state.message && (
+      {state.existing && state.existing.google && !state.existing.password ? (
+        <ExistingAccountNotice mode="login" existing={state.existing} next={next} googleEnabled={googleEnabled} />
+      ) : state.message && (
         <p role="alert" className="rounded-xl bg-destructive-soft px-4 py-3 text-sm text-destructive">
           {state.message}
         </p>
