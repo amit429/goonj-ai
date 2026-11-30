@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     // Isolated E2E server build and generated Prisma client.
     ".next-e2e/**",
     "src/generated/**",
+    // The pitch-deck generator: a standalone Node script, not app code.
+    "deck/**",
   ]),
 ]);
 

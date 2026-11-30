@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" font-family="Geist, Inter, Arial, sans-serif">
+  <title>How Goonj works: you speak, Goonj cleans it up, routes it to the right agent, shows what it understood, and saves on your yes</title>
+  <rect width="1200" height="420" rx="32" fill="#0B0B0F"/>
+  <g stroke="#CFF26A" stroke-width="2" stroke-dasharray="4 8" opacity=".5" fill="none">
+    <path d="M250 210 H360"/><path d="M500 210 H580"/><path d="M700 210 C760 210 760 110 820 110"/><path d="M700 210 H820"/><path d="M700 210 C760 210 760 310 820 310"/><path d="M1000 210 H1040"/>
+  </g>
+  <rect x="60" y="130" width="190" height="160" rx="24" fill="#1C1D26"/>
+  <circle cx="155" cy="185" r="32" fill="#CFF26A"/>
+  <g fill="#0B0B0F"><rect x="143" y="172" width="5" height="26" rx="2.5"/><rect x="153" y="165" width="5" height="40" rx="2.5"/><rect x="163" y="174" width="5" height="22" rx="2.5"/></g>
+  <text x="155" y="250" fill="#fff" font-size="18" font-weight="600" text-anchor="middle">You speak</text>
+  <text x="155" y="272" fill="#9a9caa" font-size="13" text-anchor="middle">Hindi · English · Hinglish</text>
+  <rect x="360" y="130" width="140" height="160" rx="24" fill="#1C1D26"/>
+  <text x="430" y="188" fill="#fff" font-size="13" text-anchor="middle"><tspan fill="#9a9caa" text-decoration="line-through">15th</tspan> → <tspan fill="#CFF26A">18th</tspan></text>
+  <text x="430" y="250" fill="#fff" font-size="18" font-weight="600" text-anchor="middle">Clean up</text>
+  <text x="430" y="272" fill="#9a9caa" font-size="13" text-anchor="middle">fillers · corrections</text>
+  <circle cx="640" cy="210" r="60" fill="#6E56CF"/>
+  <text x="640" y="206" fill="#fff" font-size="16" font-weight="700" text-anchor="middle">Router</text>
+  <text x="640" y="226" fill="#d9d2f7" font-size="12" text-anchor="middle">what did you mean?</text>
+  <g font-size="15" font-weight="600">
+    <rect x="820" y="84" width="180" height="52" rx="26" fill="#2b1b63"/><text x="910" y="116" fill="#c9bdf5" text-anchor="middle">Calendar</text>
+    <rect x="820" y="184" width="180" height="52" rx="26" fill="#4a2210"/><text x="910" y="216" fill="#f6b27a" text-anchor="middle">Brand deals</text>
+    <rect x="820" y="284" width="180" height="52" rx="26" fill="#22400a"/><text x="910" y="316" fill="#CFF26A" text-anchor="middle">Ideas &amp; scripts</text>
+  </g>
+  <rect x="1040" y="150" width="120" height="120" rx="24" fill="#CFF26A"/>
+  <path d="M1078 212 l16 16 l30 -34" stroke="#0B0B0F" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="1100" y="300" fill="#fff" font-size="16" font-weight="600" text-anchor="middle">Saved on “haan”</text>
+</svg>

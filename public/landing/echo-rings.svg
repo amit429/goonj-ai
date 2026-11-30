@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none">
+  <title>Goonj echo rings</title>
+  <defs>
+    <radialGradient id="g" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#CFF26A" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#CFF26A" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="200" cy="200" r="190" fill="url(#g)" opacity=".18"/>
+  <g stroke="#CFF26A" stroke-linecap="round">
+    <circle cx="200" cy="200" r="60" stroke-width="2" opacity=".9"/>
+    <circle cx="200" cy="200" r="95" stroke-width="1.6" opacity=".55" stroke-dasharray="2 8"/>
+    <circle cx="200" cy="200" r="130" stroke-width="1.3" opacity=".35"/>
+    <circle cx="200" cy="200" r="165" stroke-width="1" opacity=".18" stroke-dasharray="1 10"/>
+  </g>
+</svg>
